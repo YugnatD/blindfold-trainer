@@ -50,11 +50,21 @@ PORT=9000 ./run.sh    # another port
 
 The app is **100% static** (HTML, CSS, JavaScript, no dependencies, no network calls): you can publish it as is on any file host. Web Bluetooth requires HTTPS, except on `localhost`.
 
+### Publishing (Cloudflare)
+
+`npm run build` copies what the browser needs (`index.html`, `web/`, `src/`) into `dist/`, keeping the folder structure because `web/*.js` imports `../src/*.js`. `wrangler.jsonc` publishes that folder as static assets.
+
+In Cloudflare (Workers & Pages, "Import a repository"): **Build command** `npm run build`, **Deploy command** `npx wrangler deploy` (the project name must stay `blindfold-trainer`, the name in `wrangler.jsonc`). Notes:
+
+- The published site is **public** unless you turn on "Protect with Cloudflare Access".
+- The `workers.dev` address is HTTPS, so Web Bluetooth works there. Settings and training statistics are stored in the browser **per address**: the ones from `localhost` do not carry over.
+
 ### Command-line tools (Node 22 or newer)
 
 ```bash
 ./run.sh test                                     # same as npm test
 npm test                                          # run the test suite
+npm run build                                     # builds the static site into dist/
 node scripts/solve.js "R U R' U' F2 D L2" --preset tPerm   # memo + plan for a scramble (tPerm or jPerm)
 node scripts/analyze-alg.js "R U R' U' R' F R2 U' R' U' R U R' F'"   # what does this algorithm do?
 npm run free-cube                                 # frees a cube still held by the PC (Linux, BlueZ)

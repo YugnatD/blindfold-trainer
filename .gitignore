@@ -15,3 +15,7 @@ blind-mobile-check/
 # possible secrets
 .env
 .env.*
+
+# build output and Cloudflare tooling
+dist/
+.wrangler/

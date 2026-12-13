@@ -20,6 +20,7 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
+    "build": "node scripts/build.mjs",
     "start": "python3 -m http.server 8000 --bind 127.0.0.1",
     "free-cube": "bash scripts/free-cube.sh",
     "solve": "node scripts/solve.js",
