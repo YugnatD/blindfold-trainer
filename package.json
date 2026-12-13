@@ -1,0 +1,28 @@
+{
+  "name": "blindfold-trainer",
+  "version": "0.1.0",
+  "description": "Entraîneur de blindfold 3x3 (Old Pochmann, Speffz) : mémo, plan d'exécution, cube 3D, cube Bluetooth GiiKER, PLL",
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "rubiks-cube",
+    "blindfold",
+    "bld",
+    "old-pochmann",
+    "speffz",
+    "giiker",
+    "web-bluetooth",
+    "pll"
+  ],
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "start": "python3 -m http.server 8000 --bind 127.0.0.1",
+    "free-cube": "bash scripts/free-cube.sh",
+    "solve": "node scripts/solve.js",
+    "analyze": "node scripts/analyze-alg.js"
+  }
+}
