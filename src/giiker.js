@@ -1,13 +1,13 @@
-// Protocole du cube GiiKER (i3 / Mi Smart Magic Cube / Hi-), porté de cstimer
-// (src/js/hardware/giikercube.js). Module pur : pas de Bluetooth ici (voir web/bluetooth.js).
+// GiiKER cube protocol (i3 / Mi Smart Magic Cube / Hi-), ported from cstimer
+// (src/js/hardware/giikercube.js). Pure module: no Bluetooth here (see web/bluetooth.js).
 //
-// Paquet de 20 octets, notifié sur la caractéristique 0xaadc du service 0xaadb.
-// Si l'octet 18 vaut 0xa7, les 18 premiers octets sont "chiffrés" par une clé fixe
-// (l'octet 19 choisit deux décalages dans la clé). Une fois en nibbles (4 bits) :
-//   0-7   permutation des 8 coins (1..8)        8-15  orientation des coins (0..2, signe selon la position)
-//   16-27 permutation des 12 arêtes (1..12)     28-30 orientation des arêtes (12 bits)
-//   32-39 les 4 derniers mouvements, du plus récent au plus ancien : (face 1..6 = B D L U R F, sens)
-// Le cube ne détecte que les tours de FACES : ni tranches (M, E, S) ni rotations du cube entier.
+// 20-byte packet, notified on characteristic 0xaadc of service 0xaadb.
+// If byte 18 is 0xa7, the first 18 bytes are "encrypted" with a fixed key
+// (byte 19 picks two offsets into the key). Once split into nibbles (4 bits):
+//   0-7   permutation of the 8 corners (1..8)    8-15  corner orientation (0..2, sign depends on the position)
+//   16-27 permutation of the 12 edges (1..12)    28-30 edge orientation (12 bits)
+//   32-39 the last 4 moves, most recent first: (face 1..6 = B D L U R F, direction)
+// The cube only detects FACE turns: no slices (M, E, S) and no whole-cube rotations.
 
 import { Cube, FACES, parseAlg } from './cube.js';
 
@@ -20,14 +20,14 @@ export const GIIKER_UUIDS = {
   chrWrite: '0000aaac' + UUID_SUFFIX,
 };
 export const GIIKER_NAME_PREFIXES = ['Gi', 'Mi Smart Magic Cube', 'Hi-'];
-export const BATTERY_REQUEST = 0xb5; // à écrire sur chrWrite ; la réponse arrive sur chrRead (octet 1 = % batterie)
+export const BATTERY_REQUEST = 0xb5; // to write on chrWrite; the response arrives on chrRead (byte 1 = battery %)
 
 const KEY = [
   176, 81, 104, 224, 86, 137, 237, 119, 38, 26, 193, 161, 210, 126, 150, 81, 93, 13, 236, 249, 89, 235, 88, 24,
   113, 81, 214, 131, 130, 199, 2, 169, 39, 165, 171, 41,
 ];
 
-// Positions (index de facelet kociemba URFDLB) de chaque coin / arête, dans l'ordre propre au GiiKER.
+// Positions (kociemba URFDLB facelet index) of each corner / edge, in GiiKER's own order.
 export const C_FACELET = [
   [26, 15, 29], [20, 8, 9], [18, 38, 6], [24, 27, 44], [51, 35, 17], [45, 11, 2], [47, 0, 36], [53, 42, 33],
 ];
@@ -39,10 +39,10 @@ const MOVE_FACES = 'BDLURF';
 
 const faceOf = (i) => FACES[(i / 9) | 0];
 
-/** 20 octets -> nibbles (36 si chiffré, 40 sinon). */
+/** 20 bytes -> nibbles (36 if encrypted, 40 otherwise). */
 export function toNibbles(bytes) {
   const raw = Array.from(bytes).slice(0, 20);
-  if (raw.length < 20) throw new Error('Paquet GiiKER trop court');
+  if (raw.length < 20) throw new Error('GiiKER packet too short');
   let data = raw;
   if (raw[18] === 0xa7) {
     const k1 = (raw[19] >> 4) & 0xf, k2 = raw[19] & 0xf;
@@ -53,7 +53,7 @@ export function toNibbles(bytes) {
   return nib;
 }
 
-/** nibbles -> facelets (54 caractères URFDLB) */
+/** nibbles -> facelets (54 URFDLB characters) */
 export function nibblesToFacelets(nib) {
   const f = Array.from({ length: 54 }, (_, i) => faceOf(i));
   const eo = [];
@@ -61,53 +61,53 @@ export function nibblesToFacelets(nib) {
   for (let c = 0; c < 8; c++) {
     const piece = nib[c] - 1;
     const ori = (3 + nib[c + 8] * CO_MASK[c]) % 3;
-    if (!(piece >= 0 && piece < 8)) throw new Error('Paquet GiiKER invalide (coin)');
+    if (!(piece >= 0 && piece < 8)) throw new Error('Invalid GiiKER packet (corner)');
     for (let n = 0; n < 3; n++) f[C_FACELET[c][(n + ori) % 3]] = faceOf(C_FACELET[piece][n]);
   }
   for (let e = 0; e < 12; e++) {
     const piece = nib[e + 16] - 1;
     const ori = eo[e];
-    if (!(piece >= 0 && piece < 12)) throw new Error('Paquet GiiKER invalide (arête)');
+    if (!(piece >= 0 && piece < 12)) throw new Error('Invalid GiiKER packet (edge)');
     for (let n = 0; n < 2; n++) f[E_FACELET[e][(n + ori) % 2]] = faceOf(E_FACELET[piece][n]);
   }
   return f.join('');
 }
 
-/** nibbles -> derniers mouvements [{base, amt}], du plus récent au plus ancien */
+/** nibbles -> last moves [{base, amt}], most recent first */
 export function nibblesToMoves(nib) {
   const out = [];
   for (let i = 32; i + 1 < nib.length && i < 40; i += 2) {
     const face = MOVE_FACES[nib[i] - 1];
-    const a = (nib[i + 1] - 1) % 7; // 0 = quart horaire, 1 = demi-tour, 2 = quart anti-horaire
+    const a = (nib[i + 1] - 1) % 7; // 0 = clockwise quarter turn, 1 = half turn, 2 = counter-clockwise quarter turn
     if (face && a >= 0 && a <= 2) out.push({ base: face, amt: [1, 2, 3][a] });
   }
   return out;
 }
 
-/** Décode un paquet brut. */
+/** Decodes a raw packet. */
 export function decodePacket(bytes) {
   const nib = toNibbles(bytes);
   return { facelets: nibblesToFacelets(nib), moves: nibblesToMoves(nib), encrypted: bytes[18] === 0xa7 };
 }
 
 /**
- * Compare le nouvel état du cube physique à l'état virtuel précédent et en déduit les mouvements faits.
- * Vérifie que le champ "derniers mouvements" explique bien le changement d'état ; sinon demande une resynchronisation.
+ * Compares the new state of the physical cube with the previous virtual state and derives the moves made.
+ * Checks that the "last moves" field really explains the state change; otherwise requests a resync.
  * @returns {{moves:{base:string,amt:number}[], resync:boolean}}
  */
 export function deriveMoves(prevCube, packet) {
   const target = packet.facelets;
   if (prevCube.toFacelets() === target) return { moves: [], resync: false };
   for (let k = 1; k <= packet.moves.length; k++) {
-    const seq = packet.moves.slice(0, k).reverse(); // plus ancien d'abord
+    const seq = packet.moves.slice(0, k).reverse(); // oldest first
     if (prevCube.apply(seq).toFacelets() === target) return { moves: seq, resync: false };
   }
   return { moves: [], resync: true };
 }
 
-// ---------------------------------------------------------------- encodage (tests / cube simulé)
+// ---------------------------------------------------------------- encoding (tests / simulated cube)
 
-/** État -> paquet de 20 octets, comme le ferait un vrai cube. `lastMoves` : plus récent en premier. */
+/** State -> 20-byte packet, as a real cube would send it. `lastMoves`: most recent first. */
 export function encodePacket(cube, lastMoves = [], { encrypt = false, k1 = 5, k2 = 11 } = {}) {
   const colors = cube.s;
   const nib = new Array(40).fill(0);
@@ -125,7 +125,7 @@ export function encodePacket(cube, lastMoves = [], { encrypt = false, k1 = 5, k2
         }
       }
     }
-    if (!found) throw new Error('État illégal (coin)');
+    if (!found) throw new Error('Illegal state (corner)');
   }
   for (let e = 0; e < 12; e++) {
     const here = E_FACELET[e].map((i) => colors[i]);
@@ -140,12 +140,12 @@ export function encodePacket(cube, lastMoves = [], { encrypt = false, k1 = 5, k2
         }
       }
     }
-    if (!found) throw new Error('État illégal (arête)');
+    if (!found) throw new Error('Illegal state (edge)');
   }
   for (let i = 0; i < 3; i++) nib[28 + i] = eo[4 * i] * 8 + eo[4 * i + 1] * 4 + eo[4 * i + 2] * 2 + eo[4 * i + 3];
   lastMoves.slice(0, 4).forEach((m, i) => {
     nib[32 + 2 * i] = MOVE_FACES.indexOf(m.base) + 1;
-    nib[33 + 2 * i] = m.amt; // 1 = horaire, 2 = demi-tour, 3 = anti-horaire
+    nib[33 + 2 * i] = m.amt; // 1 = clockwise, 2 = half turn, 3 = counter-clockwise
   });
   const plain = [];
   for (let i = 0; i < 20; i++) plain.push((nib[2 * i] << 4) | nib[2 * i + 1]);

@@ -46,7 +46,7 @@ kbd { background: var(--chip); border: 1px solid var(--line); border-bottom-widt
 .help { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
 pre { margin: 8px 0 0; white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
 
-/* ---- cube (patron déplié) ---- */
+/* ---- cube (unfolded net) ---- */
 #cubeWrap { position: relative; display: flex; justify-content: center; }
 #cube { display: grid; grid-template-columns: repeat(12, var(--s)); grid-template-rows: repeat(9, var(--s)); gap: 2px; padding: 6px; }
 .st { border-radius: 4px; display: grid; place-items: center; font: 600 calc(var(--s) * .38) ui-monospace, monospace; color: rgba(0,0,0,.62); border: 1px solid rgba(0,0,0,.28); position: relative; user-select: none; }
@@ -62,7 +62,7 @@ pre { margin: 8px 0 0; white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, SFM
 .moveGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 10px; }
 .moveGrid button { padding: 6px 0; font: 600 13px ui-monospace, monospace; }
 
-/* ---- mémo ---- */
+/* ---- memo ---- */
 .memoRow { display: flex; gap: 10px; align-items: baseline; margin: 6px 0; }
 .lbl { width: 56px; color: var(--muted); font-size: 13px; flex: none; }
 .pairs { display: flex; flex-wrap: wrap; gap: 6px; font: 600 18px ui-monospace, monospace; letter-spacing: .08em; }
@@ -71,7 +71,7 @@ pre { margin: 8px 0 0; white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, SFM
 .tag { font-size: 12px; border-radius: 999px; padding: 1px 8px; background: var(--chip); }
 .tag.yes { background: var(--warn); color: #fff; }
 
-/* ---- exécution ---- */
+/* ---- execution ---- */
 .banner { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--chip); font-weight: 600; }
 .banner.ok { background: var(--chip-done); color: var(--ok); }
 .banner.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
@@ -100,7 +100,7 @@ pre { margin: 8px 0 0; white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, SFM
 .form { display: grid; gap: 10px; }
 .form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
-/* ---- vue 3D (CSS 3D, sans bibliothèque) ---- */
+/* ---- 3D view (CSS 3D, no library) ---- */
 :root { --S: 52px; }
 #view3d { display: none; perspective: 1100px; height: 340px; width: 100%; cursor: grab; touch-action: none; user-select: none; align-items: center; justify-content: center; }
 #view3d:active { cursor: grabbing; }
@@ -130,13 +130,13 @@ pre { margin: 8px 0 0; white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, SFM
 .btLog summary { cursor: pointer; }
 .btLog pre { max-height: 220px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 11.5px; user-select: text; }
 
-/* ---- onglets ---- */
+/* ---- tabs ---- */
 #tabs { display: inline-flex; gap: 4px; margin-left: 8px; }
 .tab { padding: 5px 14px; border-radius: 999px; font-weight: 600; }
 .tab[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 body[data-tab="bld"] .tab-train, body[data-tab="train"] .tab-bld { display: none; }
 
-/* ---- entraînement ---- */
+/* ---- training ---- */
 .trOpts { gap: 14px; }
 .trOpts label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
 .trOpts select { width: auto; }
@@ -158,9 +158,9 @@ body[data-tab="bld"] .tab-train, body[data-tab="train"] .tab-bld { display: none
 .trStats tr.slow td { color: var(--warn); }
 
 
-/* ======================================================================== téléphone */
+/* ======================================================================== phone */
 
-/* Tactile : zones à toucher d'au moins ~44 px (la recommandation iOS / Android). Aussi sur fenêtre étroite. */
+/* Touch: tap targets of at least ~44 px (the iOS / Android recommendation). Also on narrow windows. */
 @media (pointer: coarse), (max-width: 700px) {
   button { min-height: 44px; padding: 8px 14px; }
   button.small { min-height: 40px; padding: 6px 12px; }
@@ -171,11 +171,11 @@ body[data-tab="bld"] .tab-train, body[data-tab="train"] .tab-bld { display: none
   .trCase { min-height: 40px; min-width: 44px; padding: 6px 13px; }
   .tab { min-height: 40px; }
   input:not([type=checkbox]), select { min-height: 44px; }
-  input, textarea, select { font-size: 16px; } /* en dessous, iOS zoome la page à la saisie */
+  input, textarea, select { font-size: 16px; } /* below that, iOS zooms the page on input */
   .row label { min-height: 40px; display: inline-flex; align-items: center; gap: 8px; }
   .row { gap: 10px; }
 }
-/* un contenu large (menu, champ) ne doit jamais élargir la colonne au-delà de l'écran */
+/* wide content (menu, field) must never widen the column beyond the screen */
 #sidePane, #cubePane, #cubeControls, .card { min-width: 0; }
 select, input, textarea { max-width: 100%; }
 @media (max-width: 700px) {
@@ -183,9 +183,9 @@ select, input, textarea { max-width: 100%; }
   .trOpts label:has(select) { display: grid; gap: 4px; width: 100%; }
   .trOpts select { width: 100%; }
 }
-/* au doigt, le clavier n'existe pas */
+/* with a finger, there is no keyboard */
 @media (pointer: coarse) { .help.keys { display: none; } }
-/* un glissement vertical sur la vue 3D fait défiler la page ; l'horizontal fait tourner le cube */
+/* a vertical drag on the 3D view scrolls the page; a horizontal one rotates the cube */
 @media (pointer: coarse) { #view3d { touch-action: pan-y; } }
 
 @media (max-width: 700px) {
@@ -196,7 +196,7 @@ select, input, textarea { max-width: 100%; }
   main { padding: 6px 10px 28px; gap: 10px; }
   .card { padding: 12px; }
 
-  /* le cube reste visible en haut pendant qu'on défile ; le reste du panneau du cube est une carte ordinaire dessous */
+  /* the cube stays visible at the top while scrolling; the rest of the cube panel is an ordinary card below */
   #cubePane { display: contents; }
   #cubeWrap { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); padding: 2px 0 4px; }
   #view3d { height: 215px; touch-action: pan-y; }
@@ -209,15 +209,15 @@ select, input, textarea { max-width: 100%; }
   .trTimer { font-size: 34px; }
   .steps { max-height: 34vh; }
 
-  /* MODE CONCENTRATION : pendant une exécution ou un entraînement, on ne garde que ce qui sert */
+  /* FOCUS MODE: during an execution or a training session, we keep only what is useful */
   body[data-mode="exec"] .tab-bld:not(#execCard),
   body[data-mode="exec"] #recorderCard, body[data-mode="exec"] #settingsCard,
   body[data-mode="train"] #recorderCard, body[data-mode="train"] #settingsCard,
   body[data-mode="exec"] #btLogCard, body[data-mode="train"] #btLogCard,
   body[data-mode="exec"] #cubeControls .toggles .small, body[data-mode="train"] #cubeControls .toggles .small { display: none; }
-  /* avec un vrai cube connecté, les boutons de mouvement à l'écran ne servent plus */
+  /* with a real connected cube, the on-screen move buttons are no longer needed */
   body[data-bt="1"] #moveButtons, body[data-bt="1"] #moreMoves { display: none; }
-  /* cube un peu plus petit quand on est en pleine exécution : plus de place pour les instructions */
+  /* slightly smaller cube during an execution: more room for the instructions */
   body[data-mode="exec"] #view3d, body[data-mode="train"] #view3d { height: 185px; }
   body[data-mode="exec"] #scaler, body[data-mode="train"] #scaler { --k: .66; }
 }

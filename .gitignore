@@ -1,17 +1,17 @@
-# dépendances (il n'y en a pas pour l'instant)
+# dependencies (there are none for now)
 node_modules/
 
-# fichiers de capture / diagnostic produits à la main
+# capture / diagnostic files produced by hand
 *.btsnoop
 *.log
 blind-mobile-check/
 
-# éditeurs et systèmes
+# editors and operating systems
 .DS_Store
 .idea/
 .vscode/
 *.swp
 
-# secrets éventuels
+# possible secrets
 .env
 .env.*

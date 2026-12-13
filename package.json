@@ -1,7 +1,7 @@
 {
   "name": "blindfold-trainer",
   "version": "0.1.0",
-  "description": "Entraîneur de blindfold 3x3 (Old Pochmann, Speffz) : mémo, plan d'exécution, cube 3D, cube Bluetooth GiiKER, PLL",
+  "description": "3x3 blindfold trainer (Old Pochmann, Speffz): memo, execution plan, 3D cube, GiiKER Bluetooth cube, PLL",
   "license": "GPL-3.0-or-later",
   "keywords": [
     "rubiks-cube",

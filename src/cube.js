@@ -1,12 +1,12 @@
-// Modèle de cube 3x3 à 54 stickers.
+// 3x3 cube model with 54 stickers.
 //
-// Les positions des stickers sont calculées par géométrie 3D (x = droite,
-// y = haut, z = face avant), ce qui permet de générer TOUS les mouvements
-// (faces, doubles couches, tranches, rotations) à partir d'une seule rotation
-// de base, sans table écrite à la main.
+// Sticker positions are computed with 3D geometry (x = right,
+// y = up, z = front face), which makes it possible to generate ALL moves
+// (faces, wide moves, slices, rotations) from a single base rotation,
+// without a hand-written table.
 //
-// Ordre des faces et des stickers = facelets "kociemba" (URFDLB, 9 par face,
-// lecture ligne par ligne), compatible avec cstimer / cubing.js.
+// Order of faces and stickers = "kociemba" facelets (URFDLB, 9 per face,
+// read row by row), compatible with cstimer / cubing.js.
 
 export const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
 const FACE_VEC = {
@@ -14,9 +14,9 @@ const FACE_VEC = {
   R: [1, 0, 0], L: [-1, 0, 0],
   F: [0, 0, 1], B: [0, 0, -1],
 };
-const PIECE_ORDER = 'UDFBLR'; // ordre canonique des faces dans le nom d'une pièce (UFR, UBL, DF…)
+const PIECE_ORDER = 'UDFBLR'; // canonical order of faces in a piece name (UFR, UBL, DF...)
 
-// ---------------------------------------------------------------- géométrie
+// ---------------------------------------------------------------- geometry
 
 function stickerGeom(face, r, c) {
   switch (face) {
@@ -61,7 +61,7 @@ FACES.forEach((f, fi) => {
 export const TYPE_OF = STICKERS.map((s) => s.type);
 export const PIECE_OF = STICKERS.map((s) => s.piece);
 
-// Pièces : clé -> {type, locs} avec locs dans l'ordre cyclique (même chiralité partout)
+// Pieces: key -> {type, locs} with locs in cyclic order (same chirality everywhere)
 export const PIECES = new Map();
 for (let i = 0; i < 54; i++) {
   const s = STICKERS[i];
@@ -81,35 +81,35 @@ for (const p of PIECES.values()) {
   }
 }
 
-/** sticker "face|pièce" -> index. ex: LOC_BY_FACE_PIECE.get('U|UR') */
+/** sticker "face|piece" -> index. e.g.: LOC_BY_FACE_PIECE.get('U|UR') */
 export const LOC_BY_FACE_PIECE = new Map();
 for (let i = 0; i < 54; i++) {
   const s = STICKERS[i];
   if (s.type !== 'center') LOC_BY_FACE_PIECE.set(`${s.face}|${s.piece}`, i);
 }
 
-/** Les stickers de la pièce de `loc`, dans l'ordre cyclique, en commençant par `loc`. */
+/** The stickers of the piece at `loc`, in cyclic order, starting with `loc`. */
 export function cyc(loc) {
   const locs = PIECES.get(PIECE_OF[loc]).locs;
   const k = locs.indexOf(loc);
   return locs.map((_, i) => locs[(k + i) % locs.length]);
 }
 
-/** "UR" / "LUB" -> index de sticker (1re lettre = face du sticker). */
+/** "UR" / "LUB" -> sticker index (1st letter = sticker's face). */
 export function locFromSpec(spec) {
   const key = pieceKeyOfFaces(spec.split(''));
   const loc = LOC_BY_FACE_PIECE.get(`${spec[0]}|${key}`);
-  if (loc === undefined) throw new Error(`Sticker inconnu : "${spec}"`);
+  if (loc === undefined) throw new Error(`Unknown sticker: "${spec}"`);
   return loc;
 }
 
-/** index de sticker -> "UR" / "LUB" (1re lettre = face du sticker). */
+/** sticker index -> "UR" / "LUB" (1st letter = sticker's face). */
 export function specOfLoc(loc) {
   const s = STICKERS[loc];
   return s.face + s.piece.replace(s.face, '');
 }
 
-// ---------------------------------------------------------------- mouvements
+// ---------------------------------------------------------------- moves
 
 const ROT = {
   x: (v) => [v[0], v[2], -v[1]],
@@ -118,7 +118,7 @@ const ROT = {
 };
 const AXIS_IDX = { x: 0, y: 1, z: 2 };
 
-// dir = +1 : sens horaire vu de la face (pour U, R, F) ; -1 pour les faces opposées
+// dir = +1: clockwise as seen from the face (for U, R, F); -1 for the opposite faces
 export const MOVE_SPECS = {
   R: { axis: 'x', layers: [1], dir: 1 },
   L: { axis: 'x', layers: [-1], dir: -1 },
@@ -144,7 +144,7 @@ export const FACE_MOVES = ['U', 'D', 'L', 'R', 'F', 'B'];
 export const WIDE_MOVES = ['Uw', 'Dw', 'Lw', 'Rw', 'Fw', 'Bw'];
 export const axisOf = (base) => MOVE_SPECS[base].axis;
 
-// compose(a, b) : d'abord a, puis b. Une permutation `d` envoie le sticker i en d[i].
+// compose(a, b): first a, then b. A permutation `d` sends sticker i to d[i].
 export function compose(a, b) {
   const r = new Uint8Array(54);
   for (let i = 0; i < 54; i++) r[i] = b[a[i]];
@@ -178,7 +178,7 @@ function quarterPerm(base) {
   return d;
 }
 
-/** Permutation d'un mouvement {base, amt} (amt : 1 = x, 2 = x2, 3 = x'). */
+/** Permutation of a move {base, amt} (amt: 1 = x, 2 = x2, 3 = x'). */
 export function movePerm(base, amt) {
   const q = quarterPerm(base);
   let d = IDENTITY;
@@ -194,7 +194,7 @@ export function parseAlg(str) {
   const toks = str.replace(/[()[\],]/g, ' ').trim().split(/\s+/).filter(Boolean);
   return toks.map((t) => {
     const m = TOKEN_RE.exec(t);
-    if (!m) throw new Error(`Mouvement invalide : "${t}"`);
+    if (!m) throw new Error(`Invalid move: "${t}"`);
     let base = m[1];
     if (/^[urfdlb]$/.test(base)) base = base.toUpperCase() + 'w';
     const mod = m[2];
@@ -210,7 +210,7 @@ export function invertAlg(tokens) {
   return parseAlg(tokens).slice().reverse().map((m) => ({ base: m.base, amt: (4 - m.amt) % 4 }));
 }
 
-/** Fusionne les mouvements consécutifs sur la même couche (L L → L2, R R' → rien). */
+/** Merges consecutive moves on the same layer (L L → L2, R R' → nothing). */
 export function simplifyAlg(tokens) {
   const out = [];
   for (const m of parseAlg(tokens)) {
@@ -229,7 +229,7 @@ export function algPerm(tokens) {
   return d;
 }
 
-// ---------------------------------------------------------------- rotations de tout le cube
+// ---------------------------------------------------------------- whole-cube rotations
 
 function faceMapOfPerm(d) {
   const map = {};
@@ -237,7 +237,7 @@ function faceMapOfPerm(d) {
   return map;
 }
 
-/** Les 24 orientations : {name: "x y", map: {U:'F', ...}} (map : face -> face où elle atterrit). */
+/** The 24 orientations: {name: "x y", map: {U:'F', ...}} (map: face -> face it lands on). */
 export const ROTATIONS = (() => {
   const seen = new Map();
   const queue = [{ seq: [], d: IDENTITY }];
@@ -251,18 +251,18 @@ export const ROTATIONS = (() => {
   return [...seen.values()];
 })();
 
-/** Réécrit un algo comme si le cube avait été tourné (substitution des faces). */
+/** Rewrites an alg as if the cube had been rotated (face substitution). */
 export function rotateAlg(tokens, faceMap) {
   return parseAlg(tokens).map((m) => {
-    if (!/^[URFDLB]w?$/.test(m.base)) throw new Error(`Rotation d'algo impossible avec "${m.base}"`);
+    if (!/^[URFDLB]w?$/.test(m.base)) throw new Error(`Cannot rotate alg containing "${m.base}"`);
     return { base: faceMap[m.base[0]] + m.base.slice(1), amt: m.amt };
   });
 }
 
-// ---------------------------------------------------------------- état du cube
+// ---------------------------------------------------------------- cube state
 
 export class Cube {
-  /** @param {string[]} s 54 couleurs (lettre de la face d'origine) */
+  /** @param {string[]} s 54 colors (letter of the original face) */
   constructor(s) {
     this.s = s;
   }
@@ -272,9 +272,9 @@ export class Cube {
   static fromScramble(str) {
     return Cube.solved().apply(str);
   }
-  /** 54 caractères URFDLB (ordre kociemba). */
+  /** 54 URFDLB characters (kociemba order). */
   static fromFacelets(str) {
-    if (str.length !== 54) throw new Error('54 facelets attendus');
+    if (str.length !== 54) throw new Error('54 facelets expected');
     return new Cube(str.split(''));
   }
   toFacelets() {
@@ -291,23 +291,23 @@ export class Cube {
   apply(alg) {
     return this.applyPerm(algPerm(alg));
   }
-  /** Chaque face est unie (ignore l'orientation globale du cube). */
+  /** Every face is uniform (ignores the cube's overall orientation). */
   isSolved() {
     for (let f = 0; f < 6; f++) {
       for (let i = 1; i < 9; i++) if (this.s[f * 9 + i] !== this.s[f * 9]) return false;
     }
     return true;
   }
-  /** Résolu ET orienté (blanc dessus, vert devant). */
+  /** Solved AND oriented (white on top, green in front). */
   isSolvedOriented() {
     return this.s.every((c, i) => c === FACES[(i / 9) | 0]);
   }
-  /** Remet les centres en place (U dessus, F devant) par une rotation du cube entier. */
+  /** Puts the centers back in place (U on top, F in front) with a whole-cube rotation. */
   normalizeOrientation() {
     for (const r of ROTATIONS) {
       const c = this.applyPerm(r.perm);
       if (FACES.every((f, fi) => c.s[fi * 9 + 4] === f)) return c;
     }
-    throw new Error('Centres invalides');
+    throw new Error('Invalid centers');
   }
 }

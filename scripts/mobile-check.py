@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Vérifie l'application à largeur de téléphone (390 px) dans un Chromium sans écran.
+"""Checks the app at phone width (390 px) in a headless Chromium.
 
-Pour chaque situation (accueil, exécution, entraînement) :
-  - mesure : débordement horizontal, zones à toucher trop petites, cube bien fixé en haut quand on défile ;
-  - enregistre deux captures : la page entière, et l'écran après avoir défilé.
+For each situation (home, execution, training):
+  - measures: horizontal overflow, touch targets that are too small, cube properly pinned at the top when scrolling;
+  - saves two screenshots: the full page, and the screen after scrolling.
 
-Usage : python3 scripts/mobile-check.py [dossier_des_captures]
-Par défaut les captures vont dans ~/blind-mobile-check (Chromium installé en snap ne peut écrire que dans ton dossier
-personnel). Le serveur n'existe que le temps de la mesure : rien ne reste en arrière-plan.
+Usage: python3 scripts/mobile-check.py [screenshots_folder]
+By default the screenshots go to ~/blind-mobile-check (a snap-installed Chromium can only write inside your home
+folder). The server only exists while measuring: nothing is left running in the background.
 """
 import functools, http.server, json, os, re, socket, subprocess, sys, threading
 
@@ -31,22 +31,22 @@ f.onload = () => setTimeout(() => {
     d.querySelectorAll('button, summary, select, input:not([type=checkbox]), label, input[type=checkbox]').forEach((e) => {
       if (!vis(e)) return;
       const r = e.getBoundingClientRect();
-      const box = e.matches('input[type=checkbox]') ? e.closest('label')?.getBoundingClientRect() ?? r : r; // une case se touche par son libellé
+      const box = e.matches('input[type=checkbox]') ? e.closest('label')?.getBoundingClientRect() ?? r : r; // a checkbox is tapped through its label
       if (box.height < 38 || box.width < 38) small.push((e.id || e.className || e.tagName) + ' ' + Math.round(box.width) + 'x' + Math.round(box.height));
     });
     const over = [];
-    d.querySelectorAll('body *').forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && vis(e) && r.right > w.innerWidth + 1 && over.length < 6) over.push((e.id || e.className || e.tagName) + ' droite=' + Math.round(r.right) + ' largeur=' + Math.round(r.width)); });
+    d.querySelectorAll('body *').forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && vis(e) && r.right > w.innerWidth + 1 && over.length < 6) over.push((e.id || e.className || e.tagName) + ' right=' + Math.round(r.right) + ' width=' + Math.round(r.width)); });
     w.scrollTo(0, 600);
     setTimeout(() => {
       const de = d.documentElement, wrap = d.getElementById('cubeWrap').getBoundingClientRect();
       const banner = d.getElementById(state === 'train' ? 'trBanner' : 'banner').getBoundingClientRect();
       const res = {
-        etat: state, largeur: w.innerWidth, scrollWidth: de.scrollWidth, debordeHorizontalement: de.scrollWidth > w.innerWidth + 1,
-        hauteurPage: de.scrollHeight, defile: Math.round(w.scrollY),
-        cubeFixeEnHautApresDefilement: Math.abs(wrap.top) < 1 && wrap.height > 100, hauteurCube: Math.round(wrap.height),
-        banniereVisibleSansDefiler: banner.top >= 0 && banner.bottom <= w.innerHeight,
-        petitesZonesATouche: small.slice(0, 12), nbPetitesZones: small.length,
-        modeConcentration: d.body.dataset.mode, onglet: d.body.dataset.tab, elementsQuiDepassent: over,
+        state: state, width: w.innerWidth, scrollWidth: de.scrollWidth, overflowsHorizontally: de.scrollWidth > w.innerWidth + 1,
+        pageHeight: de.scrollHeight, scrolled: Math.round(w.scrollY),
+        cubePinnedAtTopAfterScroll: Math.abs(wrap.top) < 1 && wrap.height > 100, cubeHeight: Math.round(wrap.height),
+        bannerVisibleWithoutScrolling: banner.top >= 0 && banner.bottom <= w.innerHeight,
+        smallTouchTargets: small.slice(0, 12), smallTouchTargetCount: small.length,
+        focusMode: d.body.dataset.mode, tab: d.body.dataset.tab, overflowingElements: over,
       };
       if (!scrolled) w.scrollTo(0, 0);
       document.getElementById('out').textContent = JSON.stringify(res);
@@ -86,17 +86,17 @@ ok = True
 try:
     for state in ('idle', 'exec', 'train'):
         url = f'http://127.0.0.1:{port}/__check.html?state={state}'
-        # mesures (fenêtre de téléphone, 390 x 844)
+        # measurements (phone window, 390 x 844)
         r = subprocess.run(BASE + ['--window-size=500,844', '--dump-dom', url + '&mode=scrolled&h=844'], capture_output=True, text=True, timeout=120)
         m = re.search(r'<pre id="out"[^>]*>(.*?)</pre>', r.stdout, re.S)
         if not m or m.group(1).strip() == '…':
-            print(state, ': pas de mesure', r.stderr[-300:]); ok = False; continue
+            print(state, ': no measurement', r.stderr[-300:]); ok = False; continue
         res = json.loads(m.group(1))
         print(json.dumps(res, ensure_ascii=False, indent=1))
-        # captures : écran après défilement, et page entière
-        subprocess.run(BASE + ['--window-size=500,844', f'--screenshot={OUT}/{state}-ecran-defile.png', url + '&mode=scrolled&h=844'], capture_output=True, timeout=120)
-        subprocess.run(BASE + ['--window-size=500,2400', f'--screenshot={OUT}/{state}-page-entiere.png', url + '&h=2400'], capture_output=True, timeout=120)
+        # screenshots: screen after scrolling, and full page
+        subprocess.run(BASE + ['--window-size=500,844', f'--screenshot={OUT}/{state}-scrolled-screen.png', url + '&mode=scrolled&h=844'], capture_output=True, timeout=120)
+        subprocess.run(BASE + ['--window-size=500,2400', f'--screenshot={OUT}/{state}-full-page.png', url + '&h=2400'], capture_output=True, timeout=120)
 finally:
     server.shutdown()
-print('captures dans', OUT)
+print('screenshots in', OUT)
 sys.exit(0 if ok else 1)

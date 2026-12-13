@@ -1,11 +1,11 @@
-// Moteur BLD (Old Pochmann) : lettrage, mémorisation, mises en place, plan complet.
+// BLD engine (Old Pochmann): lettering, memorization, setup moves, full plan.
 //
-// Principe : chaque lettre = "échange le buffer avec cette cible". Un algo
-// d'échange (ex. T-perm) ne sait échanger le buffer qu'avec UNE cible ; pour
-// atteindre les autres, on conjugue par une mise en place S : S · algo · S⁻¹.
-// Les mises en place ne sont pas écrites à la main : on les CHERCHE, et on
-// vérifie sur les 54 stickers que S·algo·S⁻¹ fait exactement l'échange voulu
-// (et rien d'autre que les effets de bord déjà présents dans l'algo).
+// Principle: each letter = "swap the buffer with this target". A swap alg
+// (e.g. T-perm) can only swap the buffer with ONE target; to reach the
+// others, we conjugate with a setup S: S · alg · S⁻¹.
+// Setups are not hand-written: we SEARCH for them, and we check on all 54
+// stickers that S·alg·S⁻¹ does exactly the wanted swap (and nothing else
+// besides the side effects already present in the alg).
 
 import {
   Cube, FACES, FACE_MOVES, WIDE_MOVES, STICKERS, TYPE_OF, PIECE_OF, PIECES, LOC_BY_FACE_PIECE,
@@ -15,9 +15,9 @@ import {
 
 const CYC = Array.from({ length: 54 }, (_, i) => (TYPE_OF[i] === 'center' ? [i] : cyc(i)));
 
-// ------------------------------------------------------------------ lettrage
+// ------------------------------------------------------------------ lettering
 
-/** Speffz. Chaque entrée : 1re lettre = face du sticker, le reste = l'autre/les autres faces de la pièce. */
+/** Speffz. Each entry: 1st letter = sticker's face, the rest = the other face(s) of the piece. */
 export const SPEFFZ = {
   edges: {
     A: 'UB', B: 'UR', C: 'UF', D: 'UL', E: 'LU', F: 'LF', G: 'LD', H: 'LB',
@@ -32,7 +32,7 @@ export const SPEFFZ = {
 };
 
 export class Lettering {
-  /** @param {{edges?:object, corners?:object}} [def] surcharge partielle de Speffz */
+  /** @param {{edges?:object, corners?:object}} [def] partial override of Speffz */
   constructor(def = {}) {
     this.def = { edges: { ...SPEFFZ.edges, ...def.edges }, corners: { ...SPEFFZ.corners, ...def.corners } };
     this.locOf = { edge: {}, corner: {} };
@@ -40,8 +40,8 @@ export class Lettering {
     for (const [type, key] of [['edge', 'edges'], ['corner', 'corners']]) {
       for (const [letter, spec] of Object.entries(this.def[key])) {
         const loc = locFromSpec(spec);
-        if (TYPE_OF[loc] !== type) throw new Error(`Lettrage : "${spec}" n'est pas une pièce de type ${type}`);
-        if (this.letterOfLoc[loc] !== null) throw new Error(`Lettrage : "${spec}" est lettré deux fois`);
+        if (TYPE_OF[loc] !== type) throw new Error(`Lettering: "${spec}" is not a piece of type ${type}`);
+        if (this.letterOfLoc[loc] !== null) throw new Error(`Lettering: "${spec}" is lettered twice`);
         this.locOf[type][letter] = loc;
         this.letterOfLoc[loc] = letter;
       }
@@ -50,20 +50,20 @@ export class Lettering {
   letter(loc) {
     return this.letterOfLoc[loc] ?? specOfLoc(loc);
   }
-  /** Lettre ("B") ou sticker ("UR", "LUB") -> index de sticker, en vérifiant le type. */
+  /** Letter ("B") or sticker ("UR", "LUB") -> sticker index, checking the type. */
   resolve(type, ref) {
     const loc = ref.length === 1 ? this.locOf[type][ref.toUpperCase()] : locFromSpec(ref);
-    if (loc === undefined || TYPE_OF[loc] !== type) throw new Error(`"${ref}" n'est pas un ${type} valide`);
+    if (loc === undefined || TYPE_OF[loc] !== type) throw new Error(`"${ref}" is not a valid ${type}`);
     return loc;
   }
 }
 
-// ------------------------------------------------------------------ mémorisation
+// ------------------------------------------------------------------ memorization
 
 function homeLoc(s, loc) {
   const colors = PIECES.get(PIECE_OF[loc]).locs.map((l) => s[l]);
   const home = LOC_BY_FACE_PIECE.get(`${s[loc]}|${pieceKeyOfFaces(colors)}`);
-  if (home === undefined) throw new Error('État de cube invalide (couleurs impossibles)');
+  if (home === undefined) throw new Error('Invalid cube state (impossible colors)');
   return home;
 }
 
@@ -72,11 +72,11 @@ function pieceSolved(s, key) {
 }
 
 /**
- * Trace les cycles d'un type de pièce (edge | corner).
- * - 1er cycle : part du buffer, s'arrête quand on retombe sur la pièce du buffer.
- * - nouveaux cycles : on choisit une pièce non résolue, non visitée ; la lettre de
- *   départ est mémorisée, et on s'arrête sur la même pièce (peut finir sur une autre
- *   lettre de cette pièce). Une pièce vrillée sur place donne 2 lettres.
+ * Traces the cycles of a piece type (edge | corner).
+ * - 1st cycle: starts at the buffer, stops when we come back to the buffer piece.
+ * - new cycles: we pick an unsolved, unvisited piece; the starting letter is
+ *   memorized, and we stop on the same piece (may end on another letter of
+ *   that piece). A piece twisted in place gives 2 letters.
  * @returns {{cycles:{kind:string,locs:number[],letters:string[]}[], locs:number[], letters:string[], pairs:string, warnings:string[]}}
  */
 export function memorize(cube, type, bufferLoc, lettering, { pickStart } = {}) {
@@ -90,7 +90,7 @@ export function memorize(cube, type, bufferLoc, lettering, { pickStart } = {}) {
   const mk = (kind, locs) => ({ kind, locs, letters: locs.map((l) => lettering.letter(l)) });
   const cycles = [];
 
-  // 1er cycle (depuis le buffer)
+  // 1st cycle (from the buffer)
   {
     const locs = [];
     let loc = bufferLoc;
@@ -101,13 +101,13 @@ export function memorize(cube, type, bufferLoc, lettering, { pickStart } = {}) {
       visited.add(PIECE_OF[t]);
       loc = t;
     }
-    // Buffer en place mais retourné/vrillé : rien à mémoriser ici, et rien à signaler. Chaque autre pièce mal
-    // orientée se traite en deux échanges qui passent par le buffer et le réorientent aussi ; comme la somme des
-    // orientations d'un cube est toujours nulle, le buffer finit forcément bien orienté.
+    // Buffer in place but flipped/twisted: nothing to memorize here, and nothing to report. Every other misoriented
+    // piece is handled with two swaps that go through the buffer and reorient it too; since the sum of the
+    // orientations of a cube is always zero, the buffer necessarily ends up correctly oriented.
     cycles.push(mk('buffer', locs));
   }
 
-  // nouveaux cycles / pièces vrillées
+  // new cycles / twisted pieces
   for (;;) {
     const cands = [];
     for (const [key, p] of PIECES) {
@@ -136,12 +136,12 @@ export function memorize(cube, type, bufferLoc, lettering, { pickStart } = {}) {
   return { cycles, locs, letters, pairs, warnings };
 }
 
-// ------------------------------------------------------------------ analyse d'un algo
+// ------------------------------------------------------------------ alg analysis
 
 /**
- * Décrit l'effet d'un algo sur un cube résolu (cycles d'arêtes / de coins).
- * Sert à identifier une formule ("c'est quoi mon algo ?").
- * `shift` = 0 si la pièce garde son orientation, sinon décalage du sticker de référence.
+ * Describes the effect of an alg on a solved cube (edge / corner cycles).
+ * Used to identify a formula ("what does my alg do?").
+ * `shift` = 0 if the piece keeps its orientation, otherwise the offset of the reference sticker.
  */
 export function describeAlg(alg) {
   const tokens = parseAlg(alg);
@@ -149,7 +149,7 @@ export function describeAlg(alg) {
   const centersMoved = FACES.some((_, fi) => D[fi * 9 + 4] !== fi * 9 + 4);
   const out = { alg: algToString(tokens), centersMoved, edges: [], corners: [] };
   for (const [type, list] of [['edge', out.edges], ['corner', out.corners]]) {
-    const g = new Map(); // pièce -> {to, shift}
+    const g = new Map(); // piece -> {to, shift}
     for (const [key, p] of PIECES) {
       if (p.type !== type) continue;
       const dst = D[p.locs[0]];
@@ -180,19 +180,19 @@ export function describeAlg(alg) {
 export function formatDescription(d) {
   const part = (name, list) =>
     list.length
-      ? `${name} : ` +
+      ? `${name}: ` +
         list
           .map((c) =>
             c.pieces.length === 1
-              ? `${c.pieces[0]} vrillé sur place (${c.shifts[0]})`
-              : `(${c.pieces.join(' → ')} → ${c.pieces[0]})${c.shifts.some((x) => x) ? ` décalages ${c.shifts.join('/')}` : ''}`,
+              ? `${c.pieces[0]} twisted in place (${c.shifts[0]})`
+              : `(${c.pieces.join(' → ')} → ${c.pieces[0]})${c.shifts.some((x) => x) ? ` shifts ${c.shifts.join('/')}` : ''}`,
           )
           .join(', ')
-      : `${name} : rien`;
-  return [`${d.alg}`, part('  arêtes', d.edges), part('  coins ', d.corners), d.centersMoved ? '  ⚠ centres déplacés' : ''].filter(Boolean).join('\n');
+      : `${name}: nothing`;
+  return [`${d.alg}`, part('  edges', d.edges), part('  corners', d.corners), d.centersMoved ? '  ⚠ centers moved' : ''].filter(Boolean).join('\n');
 }
 
-// ------------------------------------------------------------------ vérification d'un échange + recherche des mises en place
+// ------------------------------------------------------------------ swap verification + setup search
 
 function makeCtx(type, D, bufferLoc) {
   const supp = [];
@@ -207,10 +207,10 @@ function makeCtx(type, D, bufferLoc) {
 }
 
 /**
- * `I` = permutation de S⁻¹ (S = mise en place). Teste si S·algo·S⁻¹ est exactement
- *   - l'échange idéal buffer <-> x (sticker i du buffer <-> sticker i de x, ordre cyclique), pour le type visé
- *   - + exactement les mêmes effets de bord que l'algo seul, pour l'autre type.
- * @returns {number} x (sticker cible), ou -1
+ * `I` = permutation of S⁻¹ (S = setup). Tests whether S·alg·S⁻¹ is exactly
+ *   - the ideal swap buffer <-> x (buffer sticker i <-> sticker i of x, cyclic order), for the targeted type
+ *   - + exactly the same side effects as the alg alone, for the other type.
+ * @returns {number} x (target sticker), or -1
  */
 function checkSwap(ctx, I) {
   const { D, tsupp, nsupp, bufferLoc, bc } = ctx;
@@ -243,8 +243,8 @@ function checkSwap(ctx, I) {
 const searchCache = new Map();
 
 /**
- * Cherche, pour chaque sticker cible x, la plus courte mise en place S telle que
- * S · algo · S⁻¹ = échange(buffer, x). Retourne Map<x, {setup, ...}>.
+ * Searches, for each target sticker x, the shortest setup S such that
+ * S · alg · S⁻¹ = swap(buffer, x). Returns Map<x, {setup, ...}>.
  */
 export function searchSetups(ctx, { maxLen = 4, bases = [...FACE_MOVES, ...WIDE_MOVES], prefer = null } = {}) {
   const pref = prefer ? new Set(prefer) : null;
@@ -287,7 +287,7 @@ export function searchSetups(ctx, { maxLen = 4, bases = [...FACE_MOVES, ...WIDE_
   return best;
 }
 
-/** Cherche la rotation du cube (parmi 24) qui fait de l'algo un échange valide pour ce buffer. */
+/** Searches for the cube rotation (among 24) that makes the alg a valid swap for this buffer. */
 export function adaptAlg(type, tokens, bufferLoc) {
   const ordered = ROTATIONS.slice().sort((a, b) => a.name.length - b.name.length);
   for (const r of ordered) {
@@ -299,10 +299,10 @@ export function adaptAlg(type, tokens, bufferLoc) {
   return null;
 }
 
-// ------------------------------------------------------------------ algos de parité (bibliothèque pour la recherche auto)
+// ------------------------------------------------------------------ parity algs (library for the auto search)
 
 export const PARITY_LIBRARY = [
-  "R U' R' U' R U R D R' U' R D' R' U2 R' U'", // Ra (celui de jperm)
+  "R U' R' U' R U R D R' U' R D' R' U2 R' U'", // Ra (the jperm one)
   "R' U2 R U2 R' F R U R' U' R' F' R2 U'", // Rb
   "R U R' F' R U R' U' R' F R2 U' R' U'", // Jb
   "L' U' L F L' U' L U L F' L2 U L U", // Ja
@@ -312,7 +312,7 @@ export const PARITY_LIBRARY = [
   "R' U R U' R' F' U' F R U R' F R' F' R U' R", // Nb
 ];
 
-// ------------------------------------------------------------------ solveur
+// ------------------------------------------------------------------ solver
 
 function mulberry32(a) {
   return () => {
@@ -326,14 +326,14 @@ function mulberry32(a) {
 export class BldSolver {
   /**
    * @param {object} cfg
-   * @param {object} [cfg.lettering]        surcharge de Speffz ({edges:{}, corners:{}})
-   * @param {{buffer:string, alg:string, adapt?:boolean, prefer?:string[]}} cfg.edges    buffer = lettre ("B") ou sticker ("UR") ;
-   *        prefer = mouvements de mise en place favoris (dans le repère de l'algo, ex. ['L','Lw','D','Dw'])
+   * @param {object} [cfg.lettering]        override of Speffz ({edges:{}, corners:{}})
+   * @param {{buffer:string, alg:string, adapt?:boolean, prefer?:string[]}} cfg.edges    buffer = letter ("B") or sticker ("UR");
+   *        prefer = preferred setup moves (in the alg's frame, e.g. ['L','Lw','D','Dw'])
    * @param {{buffer:string, alg:string, adapt?:boolean, prefer?:string[]}} cfg.corners
-   * @param {string|null} [cfg.parity]      alg de parité, 'auto' (recherche), ou null
+   * @param {string|null} [cfg.parity]      parity alg, 'auto' (search), or null
    * @param {number} [cfg.maxSetupLength]
-   * @param {string[]} [cfg.setupBases]     mouvements autorisés en mise en place (peut aussi être donné par type :
-   *        cfg.edges.setupBases / cfg.corners.setupBases, idem maxSetupLength)
+   * @param {string[]} [cfg.setupBases]     moves allowed in setups (can also be given per type:
+   *        cfg.edges.setupBases / cfg.corners.setupBases, same for maxSetupLength)
    */
   constructor(cfg) {
     this.cfg = cfg;
@@ -348,9 +348,9 @@ export class BldSolver {
         const found = adaptAlg(type, base, bufferLoc);
         if (!found) {
           throw new Error(
-            `L'algo "${c.alg}" ne peut pas servir d'échange avec le buffer ${c.buffer} (${type}) : ` +
-              `il n'échange pas ce buffer avec une autre pièce, ou il vrille/déplace autre chose. ` +
-              `Voir describeAlg() pour voir ce qu'il fait.`,
+            `The alg "${c.alg}" cannot be used as a swap with buffer ${c.buffer} (${type}): ` +
+              `it does not swap this buffer with another piece, or it twists/moves something else. ` +
+              `See describeAlg() to see what it does.`,
           );
         }
         tokens = found.tokens;
@@ -359,8 +359,8 @@ export class BldSolver {
       }
       const ctx = makeCtx(type, algPerm(tokens), bufferLoc);
       const target = checkSwap(ctx, IDENTITY);
-      if (target < 0) throw new Error(`L'algo "${algToString(tokens)}" n'est pas un échange valide pour le buffer ${c.buffer}.`);
-      // mouvements de mise en place : propres au type de pièce (edges/corners), sinon ceux de la config, sinon tout
+      if (target < 0) throw new Error(`The alg "${algToString(tokens)}" is not a valid swap for buffer ${c.buffer}.`);
+      // setup moves: specific to the piece type (edges/corners), otherwise the config's, otherwise all
       const maxLen = c.maxSetupLength ?? cfg.maxSetupLength ?? 4;
       const bases = c.setupBases ?? cfg.setupBases ?? [...FACE_MOVES, ...WIDE_MOVES];
       const prefer = c.prefer ? c.prefer.map((b) => (map ? map[b[0]] + b.slice(1) : b)) : null;
@@ -370,10 +370,10 @@ export class BldSolver {
       const missing = CYC.map((_, i) => i).filter((i) => TYPE_OF[i] === type && !ctx.bset.has(i) && !setups.has(i));
       this.types[type] = { bufferLoc, tokens, rotation, ctx, target, setups, missing, maxLen, bases };
     }
-    this.parityAlg = undefined; // résolu à la demande
+    this.parityAlg = undefined; // resolved on demand
   }
 
-  /** Lettres qu'on ne sait pas atteindre avec la longueur de mise en place autorisée. */
+  /** Letters we cannot reach with the allowed setup length. */
   get unreachable() {
     return Object.fromEntries(
       Object.entries(this.types).map(([t, v]) => [t, v.missing.map((l) => this.lettering.letter(l))]),
@@ -396,7 +396,7 @@ export class BldSolver {
     const t = this.types[type];
     return locs.map((loc) => {
       const found = t.setups.get(loc);
-      if (!found) throw new Error(`Pas de mise en place trouvée pour la lettre ${this.lettering.letter(loc)} (${type}) en ${t.maxLen} mouvements avec ${t.bases.join(' ')}.`);
+      if (!found) throw new Error(`No setup found for letter ${this.lettering.letter(loc)} (${type}) within ${t.maxLen} moves using ${t.bases.join(' ')}.`);
       const setup = found.setup;
       const undo = invertAlg(setup);
       const moves = [...setup, ...t.tokens, ...undo];
@@ -412,14 +412,14 @@ export class BldSolver {
     return { phase: 'parity', letter: null, loc: null, setup: [], alg: tokens, undo: [], moves: tokens, perm: algPerm(tokens) };
   }
 
-  /** Trouve (une fois) l'algo de parité qui fait que "arêtes · parité · coins" résout toujours le cube. */
+  /** Finds (once) the parity alg that makes "edges · parity · corners" always solve the cube. */
   resolveParity() {
     if (this.parityAlg !== undefined) return this.parityAlg;
     const p = this.cfg.parity;
     if (!p) return (this.parityAlg = null);
     if (p !== 'auto') return (this.parityAlg = parseAlg(p));
 
-    // cubes de test (déterministes) avec parité impaire/impaire
+    // (deterministic) test cubes with odd/odd parity
     const rnd = mulberry32(12345);
     const tests = [];
     for (let guard = 0; tests.length < 4 && guard < 400; guard++) {
@@ -447,7 +447,7 @@ export class BldSolver {
       return works(perm) ? simplifyAlg(tokens) : null;
     };
 
-    // 1) PLL classiques (sous toutes les orientations, avec AUF)
+    // 1) Classic PLLs (under all orientations, with AUF)
     for (const lib of PARITY_LIBRARY) {
       for (const r of ROTATIONS) {
         for (const k of [0, 1, 3, 2]) {
@@ -457,8 +457,8 @@ export class BldSolver {
         }
       }
     }
-    // 2) Repli : un échange d'arête ou de coin du solveur lui-même (mise en place + algo + retour).
-    //    Il porte exactement l'effet de bord voulu quand le buffer fait partie de la paire d'effets de bord.
+    // 2) Fallback: an edge or corner swap of the solver itself (setup + alg + undo).
+    //    It carries exactly the wanted side effect when the buffer is part of the side-effect pair.
     const singles = [];
     for (const type of ['edge', 'corner']) {
       const t = this.types[type];
@@ -473,7 +473,7 @@ export class BldSolver {
   }
 
   /**
-   * Plan complet pour un cube mélangé : mémo + étapes (mise en place, échange, retour).
+   * Full plan for a scrambled cube: memo + steps (setup, swap, undo).
    * @returns {{memo, steps, parityAlg, final:Cube, verified:boolean, warnings:string[]}}
    */
   plan(cubeIn, opts = {}) {
@@ -485,32 +485,32 @@ export class BldSolver {
     if (memo.parity) {
       parityAlg = this.resolveParity();
       if (parityAlg) steps.push(this._parityStep(parityAlg));
-      else warnings.push('Parité : aucun algo de parité trouvé pour cette configuration.');
+      else warnings.push('Parity: no parity alg found for this configuration.');
     }
     steps.push(...this._steps('corner', memo.corners.locs));
     const final = steps.reduce((c, st) => c.applyPerm(st.perm), cube);
     const verified = final.isSolvedOriented();
-    if (!verified && !warnings.length) warnings.push("Le plan ne résout pas le cube (algos incompatibles ?).");
+    if (!verified && !warnings.length) warnings.push("The plan does not solve the cube (incompatible algs?).");
     return { memo, steps, parityAlg, final, verified, warnings };
   }
 }
 
-/** Texte lisible d'un plan, au format de la page jperm.net/bld. */
+/** Readable text of a plan, in the format of the jperm.net/bld page. */
 export function formatPlan(plan) {
   const L = [];
-  L.push(`Arêtes : ${plan.memo.edges.pairs || '(rien)'}`);
-  L.push(`Coins  : ${plan.memo.corners.pairs || '(rien)'}`);
-  L.push(plan.memo.parity ? 'Parité : OUI (arêtes impaires + coins impairs)' : 'Parité : non');
+  L.push(`Edges: ${plan.memo.edges.pairs || '(none)'}`);
+  L.push(`Corners: ${plan.memo.corners.pairs || '(none)'}`);
+  L.push(plan.memo.parity ? 'Parity: yes (odd edges + odd corners)' : 'Parity: no');
   for (const phase of ['edges', 'parity', 'corners']) {
     const steps = plan.steps.filter((s) => s.phase === phase);
     if (!steps.length) continue;
-    L.push('', { edges: 'Arêtes :', parity: 'Parité :', corners: 'Coins :' }[phase]);
+    L.push('', { edges: 'Edges:', parity: 'Parity:', corners: 'Corners:' }[phase]);
     for (const s of steps) {
       if (phase === 'parity') L.push(`  ${algToString(s.alg)}`);
-      else L.push(`  ${s.letter} : ${[algToString(s.setup), '[échange]', algToString(s.undo)].filter(Boolean).join(' ')}`);
+      else L.push(`  ${s.letter}: ${[algToString(s.setup), '[swap]', algToString(s.undo)].filter(Boolean).join(' ')}`);
     }
   }
   if (plan.warnings.length) L.push('', ...plan.warnings.map((w) => '⚠ ' + w));
-  L.push('', plan.verified ? '✓ Plan vérifié : le cube est résolu.' : '✗ Le plan ne résout PAS le cube.');
+  L.push('', plan.verified ? '✓ Plan verified: the cube is solved.' : '✗ The plan does NOT solve the cube.');
   return L.join('\n');
 }

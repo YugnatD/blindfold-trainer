@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,176 +12,176 @@
   <h1>Blindfold Trainer</h1>
   <nav id="tabs" aria-label="Sections">
     <button id="tabBld" class="tab" data-tab="bld" aria-pressed="true">Blind</button>
-    <button id="tabTrain" class="tab" data-tab="train" aria-pressed="false">Entraînement</button>
+    <button id="tabTrain" class="tab" data-tab="train" aria-pressed="false">Training</button>
   </nav>
   <span id="status" role="status"></span>
 </header>
 
 <main>
-  <!-- ============ Cube virtuel ============ -->
+  <!-- ============ Virtual cube ============ -->
   <section id="cubePane" class="card">
     <div id="cubeWrap">
-      <div id="view3d" aria-label="Cube virtuel 3D"><div id="scaler"><div id="scene"></div></div></div>
-      <div id="cube" aria-label="Cube virtuel (patron)"></div>
-      <div id="blindMask">🙈 yeux fermés</div>
+      <div id="view3d" aria-label="Virtual 3D cube"><div id="scaler"><div id="scene"></div></div></div>
+      <div id="cube" aria-label="Virtual cube (net)"></div>
+      <div id="blindMask">🙈 eyes closed</div>
     </div>
 
     <div id="cubeControls">
     <div class="row toggles">
-      <label><input type="checkbox" id="optLetters" checked> Lettres sur le cube</label>
-      <label><input type="checkbox" id="optBlind"> Cacher le cube</label>
-      <label><input type="checkbox" id="opt3d" checked> Vue 3D</label>
+      <label><input type="checkbox" id="optLetters" checked> Letters on the cube</label>
+      <label><input type="checkbox" id="optBlind"> Hide the cube</label>
+      <label><input type="checkbox" id="opt3d" checked> 3D view</label>
       <label><input type="checkbox" id="optAnim" checked> Animation</label>
-      <label title="Un buzzer retentit quand tu fais un mauvais mouvement (utile les yeux fermés). Avec un casque Bluetooth, un flux silencieux garde le casque éveillé pendant l'exécution et l'entraînement."><input type="checkbox" id="optSound" checked> Son d'erreur</label>
-      <button id="btnSoundTest" class="small" title="Joue le buzzer (le navigateur n'autorise le son qu'après un clic)">Tester le son</button>
-      <button id="btnResetView" class="small" title="Remet la vue 3D par défaut (ou double-clic sur le cube)">Recentrer</button>
+      <label title="A buzzer sounds when you make a wrong move (useful with your eyes closed). With a Bluetooth headset, a silent stream keeps the headset awake during execution and training."><input type="checkbox" id="optSound" checked> Error sound</label>
+      <button id="btnSoundTest" class="small" title="Plays the buzzer (the browser only allows sound after a click)">Test sound</button>
+      <button id="btnResetView" class="small" title="Resets the 3D view to the default (or double-click the cube)">Reset view</button>
     </div>
 
     <div class="btRow">
-      <button id="btnBt" class="primary">🔵 Connecter le cube</button>
-      <span id="btState" class="btState">non connecté</span>
+      <button id="btnBt" class="primary">🔵 Connect the cube</button>
+      <span id="btState" class="btState">not connected</span>
     </div>
     <details id="btLogCard" class="btLog">
-      <summary>Journal de connexion <button id="btnBtLogCopy" class="small">Copier</button></summary>
-      <pre id="btLog">(vide — clique sur « Connecter le cube »)</pre>
+      <summary>Connection log <button id="btnBtLogCopy" class="small">Copy</button></summary>
+      <pre id="btLog">(empty — click "Connect the cube")</pre>
     </details>
 
     <div id="moveButtons" class="moveGrid"></div>
     <details id="moreMoves" class="moreMoves">
-      <summary>Plus de mouvements (doubles couches, tranches, rotations)</summary>
+      <summary>More moves (wide moves, slices, rotations)</summary>
       <div id="moveButtonsMore" class="moveGrid"></div>
     </details>
     <p class="help keys">
-      Clavier : <kbd>u</kbd><kbd>d</kbd><kbd>l</kbd><kbd>r</kbd><kbd>f</kbd><kbd>b</kbd> tour horaire ·
-      <kbd>Maj</kbd> anti-horaire · <kbd>w</kbd> puis une face = double couche (Lw, Dw…) ·
-      <kbd>m</kbd><kbd>e</kbd><kbd>s</kbd> tranches · <kbd>x</kbd><kbd>y</kbd><kbd>z</kbd> rotations ·
-      <kbd>⌫</kbd> annuler
+      Keyboard: <kbd>u</kbd><kbd>d</kbd><kbd>l</kbd><kbd>r</kbd><kbd>f</kbd><kbd>b</kbd> clockwise turn ·
+      <kbd>Shift</kbd> counterclockwise · <kbd>w</kbd> then a face = wide move (Lw, Dw…) ·
+      <kbd>m</kbd><kbd>e</kbd><kbd>s</kbd> slices · <kbd>x</kbd><kbd>y</kbd><kbd>z</kbd> rotations ·
+      <kbd>⌫</kbd> undo
     </p>
     <div class="row">
-      <button id="btnSolved">Cube résolu</button>
-      <button id="btnUndo">⌫ Annuler</button>
+      <button id="btnSolved">Solved cube</button>
+      <button id="btnUndo">⌫ Undo</button>
     </div>
     </div>
   </section>
 
   <div id="sidePane">
-    <!-- ============ 1. Mélange ============ -->
+    <!-- ============ 1. Scramble ============ -->
     <section class="card tab-bld">
-      <h2>1 · Mélange</h2>
-      <textarea id="scrambleInput" rows="2" spellcheck="false" placeholder="ex. R U R' U' L2 D…"></textarea>
+      <h2>1 · Scramble</h2>
+      <textarea id="scrambleInput" rows="2" spellcheck="false" placeholder="e.g. R U R' U' L2 D…"></textarea>
       <div class="row">
-        <button id="btnRandom" class="primary">Mélange aléatoire</button>
-        <button id="btnApply">Appliquer ce mélange</button>
-        <button id="btnRecompute" title="Calcule le mémo de l'état actuel du cube virtuel">Mémo de l'état actuel</button>
+        <button id="btnRandom" class="primary">Random scramble</button>
+        <button id="btnApply">Apply this scramble</button>
+        <button id="btnRecompute" title="Computes the memo of the virtual cube's current state">Memo of the current state</button>
       </div>
     </section>
 
-    <!-- ============ 2. Mémo ============ -->
+    <!-- ============ 2. Memo ============ -->
     <section class="card tab-bld" id="memoCard">
-      <h2>2 · Mémo <button id="btnMemoToggle" class="small">Masquer</button></h2>
+      <h2>2 · Memo <button id="btnMemoToggle" class="small">Hide</button></h2>
       <div id="memo" class="memo">
-        <div class="memoRow"><span class="lbl">Arêtes</span><span id="memoEdges" class="pairs"></span></div>
-        <div class="memoRow"><span class="lbl">Coins</span><span id="memoCorners" class="pairs"></span></div>
-        <div class="memoRow"><span class="lbl">Parité</span><span id="memoParity"></span></div>
-        <details><summary>Détail des cycles</summary><pre id="memoCycles"></pre></details>
+        <div class="memoRow"><span class="lbl">Edges</span><span id="memoEdges" class="pairs"></span></div>
+        <div class="memoRow"><span class="lbl">Corners</span><span id="memoCorners" class="pairs"></span></div>
+        <div class="memoRow"><span class="lbl">Parity</span><span id="memoParity"></span></div>
+        <details><summary>Cycle details</summary><pre id="memoCycles"></pre></details>
       </div>
     </section>
 
-    <!-- ============ 3. Exécution ============ -->
+    <!-- ============ 3. Execution ============ -->
     <section class="card tab-bld" id="execCard">
-      <h2>3 · Exécution</h2>
+      <h2>3 · Execution</h2>
       <div class="row">
-        <button id="btnStart" class="primary">Commencer</button>
-        <button id="btnStop">Arrêter</button>
-        <label><input type="checkbox" id="optHints" checked> Montrer les mouvements</label>
-        <button id="btnHint" class="small">Indice</button>
+        <button id="btnStart" class="primary">Start</button>
+        <button id="btnStop">Stop</button>
+        <label><input type="checkbox" id="optHints" checked> Show moves</label>
+        <button id="btnHint" class="small">Hint</button>
       </div>
-      <div id="banner" class="banner">Fais un mélange, mémorise, puis commence.</div>
+      <div id="banner" class="banner">Make a scramble, memorize, then start.</div>
       <ol id="steps" class="steps"></ol>
     </section>
 
-    <!-- ============ Entraînement ============ -->
+    <!-- ============ Training ============ -->
     <section class="card tab-train" id="trainCard">
-      <h2>Entraînement</h2>
+      <h2>Training</h2>
       <div class="row trOpts">
-        <label>Série
+        <label>Series
           <select id="trGroup">
-            <option value="pll">Les 21 PLL</option>
-            <option value="bld">Algos du blind (T, J, coins, parité)</option>
+            <option value="pll">The 21 PLLs</option>
+            <option value="bld">BLD algorithms (T, J, corners, parity)</option>
           </select>
         </label>
-        <label title="Tire au hasard un tour de U avant et après l'algo, comme dans une vraie résolution"><input type="checkbox" id="trAuf" checked> AUF aléatoire</label>
-        <label><input type="checkbox" id="trShowAlg"> Montrer l'algo</label>
-        <label title="Passe au cas suivant 1,5 s après la réussite"><input type="checkbox" id="trAuto" checked> Enchaîner</label>
+        <label title="Randomly adds a U turn before and after the algorithm, as in a real solve"><input type="checkbox" id="trAuf" checked> Random AUF</label>
+        <label><input type="checkbox" id="trShowAlg"> Show algorithm</label>
+        <label title="Moves on to the next case 1.5 s after success"><input type="checkbox" id="trAuto" checked> Auto-next</label>
       </div>
-      <div class="trSel"><span class="lbl">Cas :</span>
-        <button id="trAll" class="small">Tous</button><button id="trNone" class="small">Aucun</button>
-        <span class="help">clic = inclure / exclure · double-clic = s'entraîner sur ce cas</span>
+      <div class="trSel"><span class="lbl">Cases:</span>
+        <button id="trAll" class="small">All</button><button id="trNone" class="small">None</button>
+        <span class="help">click = include / exclude · double-click = practice this case</span>
       </div>
       <div id="trCases" class="trCases"></div>
       <div class="row">
-        <button id="trNext" class="primary">Cas suivant</button>
-        <button id="trReveal" class="small">Voir l'algo</button>
-        <button id="trStop">Arrêter</button>
+        <button id="trNext" class="primary">Next case</button>
+        <button id="trReveal" class="small">Show algorithm</button>
+        <button id="trStop">Stop</button>
       </div>
-      <div id="trBanner" class="banner">Choisis une série et clique sur « Cas suivant ».</div>
+      <div id="trBanner" class="banner">Choose a series and click "Next case".</div>
       <div class="trTimerRow"><span id="trTimer" class="trTimer">0.00 s</span><span id="trErrors" class="trErrors"></span></div>
       <div id="trSeq" class="trSeq"></div>
       <details class="trStatsBox">
-        <summary>Statistiques <button id="trReset" class="small">Effacer</button></summary>
-        <table id="trStats" class="trStats"><thead><tr><th>Cas</th><th>Essais</th><th>Meilleur</th><th>Moy. 10</th><th>Erreurs</th></tr></thead><tbody id="trStatsBody"></tbody></table>
+        <summary>Statistics <button id="trReset" class="small">Clear</button></summary>
+        <table id="trStats" class="trStats"><thead><tr><th>Case</th><th>Attempts</th><th>Best</th><th>Avg of 10</th><th>Errors</th></tr></thead><tbody id="trStatsBody"></tbody></table>
       </details>
     </section>
 
-    <!-- ============ Enregistreur ============ -->
+    <!-- ============ Recorder ============ -->
     <details class="card" id="recorderCard">
-      <summary><h2>Enregistreur d'algo</h2></summary>
-      <p class="help">Fais ton algo sur le cube virtuel : l'enregistreur part d'un cube résolu et dit ce qu'il fait (quelles pièces il échange, quels effets de bord).</p>
+      <summary><h2>Algorithm recorder</h2></summary>
+      <p class="help">Perform your algorithm on the virtual cube: the recorder starts from a solved cube and tells you what it does (which pieces it swaps, which side effects).</p>
       <div class="row">
-        <button id="btnRecStart" class="primary">Enregistrer</button>
-        <button id="btnRecStop">Terminer</button>
+        <button id="btnRecStart" class="primary">Record</button>
+        <button id="btnRecStop">Finish</button>
       </div>
       <div id="recAlg" class="recAlg">—</div>
       <pre id="recOut"></pre>
       <div class="row">
-        <button id="btnRecEdge" class="small">→ algo des arêtes</button>
-        <button id="btnRecCorner" class="small">→ algo des coins</button>
-        <button id="btnRecCopy" class="small">Copier</button>
+        <button id="btnRecEdge" class="small">→ edge algorithm</button>
+        <button id="btnRecCorner" class="small">→ corner algorithm</button>
+        <button id="btnRecCopy" class="small">Copy</button>
       </div>
     </details>
 
-    <!-- ============ Réglages ============ -->
+    <!-- ============ Settings ============ -->
     <details class="card" id="settingsCard">
-      <summary><h2>Réglages</h2></summary>
+      <summary><h2>Settings</h2></summary>
       <div class="form">
-        <label>Préréglage
+        <label>Preset
           <select id="cfgPreset">
-            <option value="tPerm">T-Perm (arêtes : buffer UR, cible UL)</option>
-            <option value="jPerm">J-Perm (arêtes : buffer UR, cible UF)</option>
-            <option value="custom">Personnalisé</option>
+            <option value="tPerm">T-Perm (edges: buffer UR, target UL)</option>
+            <option value="jPerm">J-Perm (edges: buffer UR, target UF)</option>
+            <option value="custom">Custom</option>
           </select>
         </label>
-        <label>Buffer des arêtes <input id="cfgEdgeBuf" spellcheck="false" placeholder="UR ou lettre (B)"></label>
-        <label>Algo d'échange des arêtes <textarea id="cfgEdgeAlg" rows="2" spellcheck="false"></textarea></label>
-        <label>Mises en place des arêtes (mouvements autorisés) <input id="cfgEdgeSetup" spellcheck="false" placeholder="L D M E"></label>
-        <label>Buffer des coins <input id="cfgCornerBuf" spellcheck="false" placeholder="LUB (sticker L de UBL), UFR, E…"></label>
-        <label>Algo d'échange des coins <textarea id="cfgCornerAlg" rows="2" spellcheck="false"></textarea></label>
-        <label>Mises en place des coins (mouvements autorisés) <input id="cfgCornerSetup" spellcheck="false" placeholder="D F R"></label>
-        <label>Parité
+        <label>Edge buffer <input id="cfgEdgeBuf" spellcheck="false" placeholder="UR or letter (B)"></label>
+        <label>Edge swap algorithm <textarea id="cfgEdgeAlg" rows="2" spellcheck="false"></textarea></label>
+        <label>Edge setup moves (allowed moves) <input id="cfgEdgeSetup" spellcheck="false" placeholder="L D M E"></label>
+        <label>Corner buffer <input id="cfgCornerBuf" spellcheck="false" placeholder="LUB (L sticker of UBL), UFR, E…"></label>
+        <label>Corner swap algorithm <textarea id="cfgCornerAlg" rows="2" spellcheck="false"></textarea></label>
+        <label>Corner setup moves (allowed moves) <input id="cfgCornerSetup" spellcheck="false" placeholder="D F R"></label>
+        <label>Parity
           <select id="cfgParity">
-            <option value="preset">Celui du préréglage</option>
-            <option value="auto">Recherche automatique</option>
-            <option value="custom">Mon algo</option>
-            <option value="none">Aucun</option>
+            <option value="preset">The preset's</option>
+            <option value="auto">Automatic search</option>
+            <option value="custom">My algorithm</option>
+            <option value="none">None</option>
           </select>
         </label>
-        <label>Algo de parité <textarea id="cfgParityAlg" rows="2" spellcheck="false"></textarea></label>
-        <label>Lettrage (JSON, optionnel — surcharge de Speffz)
+        <label>Parity algorithm <textarea id="cfgParityAlg" rows="2" spellcheck="false"></textarea></label>
+        <label>Lettering (JSON, optional — overrides Speffz)
           <textarea id="cfgLettering" rows="2" spellcheck="false" placeholder='{"edges":{"B":"UL","D":"UR"}}'></textarea>
         </label>
         <div class="row">
-          <button id="btnCfgApply" class="primary">Appliquer</button>
-          <button id="btnCfgReset" title="Efface tes réglages enregistrés et revient à T-Perm (algo R U R' U' R' F R2 U' R' U' R U R' F', buffer UR, mises en place L D M E)">Rétablir les réglages par défaut</button>
+          <button id="btnCfgApply" class="primary">Apply</button>
+          <button id="btnCfgReset" title="Erases your saved settings and goes back to T-Perm (algorithm R U R' U' R' F R2 U' R' U' R U R' F', buffer UR, setup moves L D M E)">Reset to defaults</button>
         </div>
         <pre id="solverInfo"></pre>
       </div>

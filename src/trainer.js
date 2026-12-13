@@ -1,17 +1,17 @@
-// Entraînement : les 21 PLL et les algos du blind.
+// Training: the 21 PLLs and the BLD algs.
 //
-// Chaque cas est construit à partir de son algo : on part d'un cube résolu, on applique l'INVERSE de la
-// séquence à faire, et l'utilisateur doit la refaire pour résoudre le cube. La séquence attendue peut
-// commencer et finir par un tour de U (AUF) tiré au hasard, comme dans une vraie résolution.
+// Each case is built from its alg: we start from a solved cube, apply the INVERSE of the
+// sequence to perform, and the user has to perform it to solve the cube. The expected sequence may
+// start and end with a random U turn (AUF), as in a real solve.
 //
-// Les algos sont vérifiés par test/trainer.test.js (couche du haut seulement, aucune pièce retournée, forme du cycle
-// attendue, et les 21 cas sont tous différents). Ils ne sont pas copiés d'un site : les noms viennent de ma
-// mémoire, la permutation exacte de chaque cas est affichée dans l'application pour que tu puisses la comparer.
+// The algs are checked by test/trainer.test.js (top layer only, no flipped piece, expected cycle
+// shape, and all 21 cases are distinct). They are not copied from a website: the names come from my
+// memory, and the exact permutation of each case is displayed in the app so that you can compare it.
 
 import { Cube, parseAlg, invertAlg, simplifyAlg } from './cube.js';
 import { SITE_EDGE_ALG, SITE_CORNER_ALG, SITE_PARITY_ALG, USER_EDGE_ALG } from './presets.js';
 
-/** forme attendue : longueurs des cycles d'arêtes / de coins (ex. Ua = un 3-cycle d'arêtes) */
+/** expected shape: lengths of the edge / corner cycles (e.g. Ua = one edge 3-cycle) */
 export const PLL_CASES = [
   { id: 'Aa', name: 'Aa-perm', family: 'A', alg: "R' F R' B2 R F' R' B2 R2", shape: { e: [], c: [3] } },
   { id: 'Ab', name: 'Ab-perm', family: 'A', alg: "R2 B2 R F R' B2 R F' R", shape: { e: [], c: [3] } },
@@ -36,30 +36,30 @@ export const PLL_CASES = [
   { id: 'Gd', name: 'Gd-perm', family: 'G', alg: "R U R' U' D R2 U' R U' R' U R' U R2 D' U", shape: { e: [3], c: [3] } },
 ];
 
-/** Les algos du blind (ceux que le moteur utilise) : pas d'AUF, la séquence est toujours la même. */
+/** The BLD algs (the ones the engine uses): no AUF, the sequence is always the same. */
 export const BLD_ALGS = [
-  { id: 'bld-T', name: "Échange d'arêtes — T-perm (UR ↔ UL)", alg: SITE_EDGE_ALG, auf: false },
-  { id: 'bld-J', name: "Échange d'arêtes — J-perm (UR ↔ UF)", alg: USER_EDGE_ALG, auf: false },
-  { id: 'bld-C', name: 'Échange de coins (UBL ↔ DFR)', alg: SITE_CORNER_ALG, auf: false },
-  { id: 'bld-P', name: 'Parité — Ra-perm', alg: SITE_PARITY_ALG, auf: false },
+  { id: 'bld-T', name: "Edge swap — T-perm (UR ↔ UL)", alg: SITE_EDGE_ALG, auf: false },
+  { id: 'bld-J', name: "Edge swap — J-perm (UR ↔ UF)", alg: USER_EDGE_ALG, auf: false },
+  { id: 'bld-C', name: 'Corner swap (UBL ↔ DFR)', alg: SITE_CORNER_ALG, auf: false },
+  { id: 'bld-P', name: 'Parity — Ra-perm', alg: SITE_PARITY_ALG, auf: false },
 ];
 
 export const GROUPS = {
-  pll: { label: 'Les 21 PLL', cases: PLL_CASES.map((c) => ({ ...c, auf: true })) },
-  bld: { label: 'Algos du blind', cases: BLD_ALGS },
+  pll: { label: 'The 21 PLLs', cases: PLL_CASES.map((c) => ({ ...c, auf: true })) },
+  bld: { label: 'BLD algorithms', cases: BLD_ALGS },
 };
 
 const randomU = (rnd) => {
-  const k = Math.floor(rnd() * 4); // 0 = pas d'AUF, 1 = U, 2 = U2, 3 = U'
+  const k = Math.floor(rnd() * 4); // 0 = no AUF, 1 = U, 2 = U2, 3 = U'
   return k ? [{ base: 'U', amt: k }] : [];
 };
 
 /**
- * Construit un cas à entraîner.
+ * Builds a case to train.
  * @param {{alg:string, auf?:boolean}} entry
- * @param {{rnd?:()=>number, auf?:boolean}} [opts] auf : autorise un AUF avant et après (défaut : selon l'entrée)
+ * @param {{rnd?:()=>number, auf?:boolean}} [opts] auf: allows an AUF before and after (default: depends on the entry)
  * @returns {{start:Cube, solution:{base:string,amt:number}[], scramble:{base:string,amt:number}[], pre:any[], post:any[]}}
- *   start = cube à résoudre ; solution = séquence à faire ; scramble = ce qu'il faut faire sur un cube RÉSOLU pour obtenir start
+ *   start = cube to solve; solution = sequence to perform; scramble = what to do on a SOLVED cube to get start
  */
 export function buildCase(entry, { rnd = Math.random, auf = entry.auf !== false } = {}) {
   const pre = auf ? randomU(rnd) : [];
@@ -69,11 +69,11 @@ export function buildCase(entry, { rnd = Math.random, auf = entry.auf !== false 
   return { entry, pre, post, solution, scramble, start: Cube.solved().apply(scramble) };
 }
 
-// ---------------------------------------------------------------- statistiques
+// ---------------------------------------------------------------- statistics
 
 /**
- * Statistiques par cas, dans un stockage injectable ({load():object, save(obj)}) pour rester testable.
- * Un essai = {ms, mistakes}. On garde les 10 derniers temps.
+ * Per-case statistics, in an injectable storage ({load():object, save(obj)}) to stay testable.
+ * A trial = {ms, mistakes}. We keep the last 10 times.
  */
 export class Stats {
   constructor(storage = { load: () => ({}), save: () => {} }) {
@@ -88,13 +88,13 @@ export class Stats {
     s.n += 1;
     s.mistakes += mistakes;
     if (mistakes) s.errTrials += 1;
-    if (!mistakes && (s.best == null || ms < s.best)) s.best = ms; // un meilleur temps ne compte que s'il est propre
+    if (!mistakes && (s.best == null || ms < s.best)) s.best = ms; // a best time only counts if it is clean
     s.recent = [...s.recent, { ms, mistakes }].slice(-10);
     this.data[id] = s;
     this.storage.save(this.data);
     return s;
   }
-  /** moyenne des temps propres récents (ms), null s'il n'y en a pas */
+  /** average of the recent clean times (ms), null if there are none */
   avg(id) {
     const clean = this.get(id).recent.filter((t) => !t.mistakes);
     return clean.length ? clean.reduce((a, t) => a + t.ms, 0) / clean.length : null;
@@ -105,7 +105,7 @@ export class Stats {
   }
 }
 
-/** Tire un cas parmi `ids`, en favorisant ceux jamais faits, ceux avec erreurs, et les plus lents. */
+/** Picks a case among `ids`, favoring those never done, those with mistakes, and the slowest. */
 export function pickCase(ids, stats, rnd = Math.random, lastId = null) {
   const pool = ids.length > 1 ? ids.filter((i) => i !== lastId) : ids;
   const avgs = pool.map((i) => stats.avg(i)).filter((a) => a != null);

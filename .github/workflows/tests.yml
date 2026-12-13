@@ -13,5 +13,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Tests (moteur, suivi, interface avec faux DOM, cube Bluetooth simulé)
+      - name: Tests (engine, tracker, UI with a fake DOM, simulated Bluetooth cube)
         run: npm test

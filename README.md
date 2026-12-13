@@ -1,92 +1,110 @@
 # Blindfold Trainer
 
-Un entraîneur de **résolution du Rubik's Cube les yeux bandés** (méthode Old Pochmann, lettrage Speffz), qui tourne dans le navigateur et se connecte à un **cube Bluetooth GiiKER**.
+A trainer for **3x3 blindfolded solving** (Old Pochmann method, Speffz lettering) that runs in the browser and connects to a **GiiKER Bluetooth smart cube**. It has a 3D virtual cube, a step-by-step execution tracker, and a drill mode for PLLs and BLD algorithms.
 
-*English: a browser-based trainer for 3x3 blindfolded solving (Old Pochmann, Speffz lettering), with a 3D virtual cube, a GiiKER smart-cube connection over Web Bluetooth, and a PLL / BLD-algorithm drill mode. The interface is in French.*
+## What it does
 
-## Ce que ça fait
+### "Blind" tab: from the cube state to the solution
+1. **Scramble** (random or typed in), then **memo**: the letters to remember, in pairs, with the cycles, the flipped or twisted pieces, and the parity.
+2. **Step-by-step execution**: for each letter, the setup move, the swap, then the undo. The app follows your moves, detects a wrong move and tells you how to fix it.
+3. **Blindfolded mode**: you can hide the expected moves and the cube and keep only the letter, and a **buzzer** sounds on every wrong move.
 
-### Onglet « Blind » : de l'état du cube à la résolution
-1. **Mélange** (aléatoire ou saisi) puis **mémo** : les lettres à retenir, par paires, avec les cycles, les pièces retournées ou vrillées, et la parité.
-2. **Exécution pas à pas** : pour chaque lettre, la mise en place, l'échange, puis le retour. L'application suit tes mouvements, détecte un mauvais mouvement et dit comment le corriger.
-3. **Mode « yeux fermés »** : tu peux masquer les mouvements attendus et le cube, ne garder que la lettre, et un **buzzer** retentit à chaque faux mouvement.
+### "Training" tab
+- The **21 PLLs** and the blind algorithms (T-perm, J-perm, corner swap, parity), with a random AUF.
+- Timer, error count, per-case statistics, and a case picker that favors your weak cases.
+- With a connected cube, the app first has you do the case's scramble, then the algorithm.
 
-### Onglet « Entraînement »
-- Les **21 PLL** et les algos du blind (T-perm, J-perm, échange de coins, parité), avec AUF aléatoire.
-- Chronomètre, comptage des erreurs, statistiques par cas, tirage qui favorise les cas faibles.
-- Avec un cube connecté, l'application te fait d'abord faire le mélange du cas, puis l'algo.
+### Everything else
+- **Virtual cube** in a 3D view (pure CSS, with turn animation) or as a flat net, playable from the keyboard or the screen.
+- **GiiKER cube** connected over Bluetooth: the screen follows the real cube, including `M` and `E` slice moves.
+- **Algorithm recorder**: you perform an algorithm on the virtual cube, and the app tells you exactly which pieces it swaps and what side effects it has.
+- **Phone layout**: adapted layout, cube pinned at the top, larger touch targets.
 
-### Le reste
-- **Cube virtuel** en vue 3D (en CSS pur, avec animation des tours) ou en patron, jouable au clavier ou à l'écran.
-- **Cube GiiKER** connecté en Bluetooth : l'écran suit le vrai cube, y compris les tranches `M` et `E`.
-- **Enregistreur d'algo** : tu fais un algo sur le cube virtuel, l'application dit exactement quelles pièces il échange et quels effets de bord il a.
-- **Version téléphone** : mise en page adaptée, cube fixé en haut, zones à toucher agrandies.
+## Screenshots
 
-## Lancer
+![Memo and execution plan for a scramble](docs/screenshots/blind.png)
 
-Il faut **Python 3** (pour servir les fichiers) et, pour le cube Bluetooth, **Chrome, Chromium ou Edge** (Firefox et Safari ne gèrent pas le Bluetooth web).
+The "Blind" tab after applying a scramble: the memo and the execution plan.
+
+![Step-by-step execution with the target sticker highlighted](docs/screenshots/execution.png)
+
+Step-by-step execution, with the target sticker highlighted on the cube.
+
+![Training a PLL case with timer and algorithm](docs/screenshots/training.png)
+
+The "Training" tab drilling a PLL case, with the timer and the algorithm shown.
+
+![Mobile layout: execution and training](docs/screenshots/mobile.png)
+
+The phone layout, showing execution on the left and training on the right.
+
+## Running it
+
+You need **Python 3** (to serve the files) and, for the Bluetooth cube, **Chrome, Chromium or Edge** (Firefox and Safari do not support Web Bluetooth).
 
 ```bash
-./run.sh              # démarre un serveur local et ouvre le navigateur
-./run.sh --no-open    # sans ouvrir le navigateur
-PORT=9000 ./run.sh    # autre port
+./run.sh              # starts a local server and opens the browser
+./run.sh --no-open    # without opening the browser
+PORT=9000 ./run.sh    # another port
 ```
 
-L'application est **100 % statique** (HTML, CSS, JavaScript, aucune dépendance, aucun appel réseau) : on peut la publier telle quelle sur n'importe quel hébergement de fichiers. Le Bluetooth web exige HTTPS, sauf sur `localhost`.
+The app is **100% static** (HTML, CSS, JavaScript, no dependencies, no network calls): you can publish it as is on any file host. Web Bluetooth requires HTTPS, except on `localhost`.
 
-### Outils en ligne de commande (Node 22 ou plus)
+### Command-line tools (Node 22 or newer)
 
 ```bash
-npm test                                          # ou ./run.sh test
-node scripts/solve.js "R U R' U' F2 D L2" --preset tPerm   # mémo + plan d'un mélange (tPerm ou jPerm)
-node scripts/analyze-alg.js "R U R' U' R' F R2 U' R' U' R U R' F'"   # que fait cet algo ?
-npm run free-cube                                 # libère un cube resté accroché au PC (Linux, BlueZ)
-python3 scripts/mobile-check.py                   # vérifie la mise en page à 390 px (demande Chromium)
+./run.sh test                                     # same as npm test
+npm test                                          # run the test suite
+node scripts/solve.js "R U R' U' F2 D L2" --preset tPerm   # memo + plan for a scramble (tPerm or jPerm)
+node scripts/analyze-alg.js "R U R' U' R' F R2 U' R' U' R U R' F'"   # what does this algorithm do?
+npm run free-cube                                 # frees a cube still held by the PC (Linux, BlueZ)
+python3 scripts/mobile-check.py                   # checks the layout at 390 px (needs Chromium)
+python3 scripts/screenshots.py  # regenerates docs/screenshots/*.png (needs Chromium)
 ```
 
-## La méthode
+## The method
 
-Préréglages fournis (modifiables dans « Réglages ») :
+Built-in presets (editable in "Settings"):
 
-| | Arêtes | Coins |
+| | Edges | Corners |
 |---|---|---|
-| **T-Perm** (défaut) | buffer UR, échange avec UL par la T-perm | buffer UBL, formule `R U' R' U' R U R' F' R U R' U' R' F R` (échange avec DFR) |
-| **J-Perm** | buffer UR, échange avec UF par la Jb-perm | idem |
+| **T-Perm** (default) | buffer UR, swap with UL using the T-perm | buffer UBL, formula `R U' R' U' R U R' F' R U R' U' R' F R` (swap with DFR) |
+| **J-Perm** | buffer UR, swap with UF using the Jb-perm | same |
 
-Mises en place : `L D M E` pour les arêtes, `D F R` pour les coins. Parité : Ra-perm. Le **buffer, les algos, les mouvements de mise en place et le lettrage** sont tous configurables.
+Setup moves: `L D M E` for edges, `D F R` for corners. Parity: Ra-perm. The **buffer, the algorithms, the setup moves and the lettering** are all configurable.
 
-### Comment ça marche
+### How it works
 
-- **Modèle du cube** (`src/cube.js`) : 54 stickers dont la géométrie 3D est calculée, ce qui donne tous les mouvements (faces, doubles couches, tranches, rotations) à partir d'une seule rotation de base.
-- **Moteur blind** (`src/bld.js`) : le mémo (cycles, pièces retournées, parité) et le plan d'exécution. Les mises en place **ne sont pas écrites à la main** : elles sont *cherchées*, puis vérifiées exactement sur les 54 stickers. Une mise en place n'est retenue que si `mise en place · algo · retour` fait **exactement** l'échange voulu, sans autre effet que ceux déjà présents dans l'algo. C'est ce qui permet de changer d'algo ou de buffer sans rien réécrire.
-- **Suivi d'exécution** (`src/tracker.js`) : il compare l'**état** du cube, pas les mouvements, et à **une rotation du cube près**. Un cube connecté ne voit que des tours de faces : une tranche `M` arrive comme `R` puis `L'`, et le suivi la reconnaît quand même.
-- **Cube connecté** (`src/giiker.js`, `web/bluetooth.js`) : décodage des paquets du GiiKER, avec vérification que l'état décodé est bien expliqué par les derniers mouvements annoncés.
+- **Cube model** (`src/cube.js`): 54 stickers whose 3D geometry is computed, which gives every move (faces, wide moves, slices, rotations) from a single base rotation.
+- **Blind engine** (`src/bld.js`): the memo (cycles, flipped pieces, parity) and the execution plan. The setup moves are **not hand-written**: they are *searched for*, then verified exactly on all 54 stickers. A setup move is only kept if `setup · algorithm · undo` does **exactly** the intended swap, with no side effects other than those already in the algorithm. This is what lets you change the algorithm or the buffer without rewriting anything.
+- **Execution tracker** (`src/tracker.js`): it compares the cube **state**, not the moves, and **up to a cube rotation**. A smart cube only sees face turns: an `M` slice arrives as `R` then `L'`, and the tracker still recognizes it.
+- **Smart cube** (`src/giiker.js`, `web/bluetooth.js`): decoding of the GiiKER packets, checking that the decoded state is actually explained by the latest announced moves.
 
-## Limites connues
+## Known limitations
 
-- **Un seul modèle de cube testé** : un GiiKER (nom `Gi…`). Les autres cubes connectés ne sont pas pris en charge.
-- **Le GiiKER ne voit que les tours de faces** : pas de tranches ni de rotations. L'application s'en accommode : les mises en place des préréglages n'utilisent pas de doubles couches (`Lw`, `Dw`…), seulement des faces et les tranches `M` et `E`, que le suivi sait reconnaître.
-- **Bluetooth** : Chrome/Chromium/Edge uniquement (Android compris, **pas iPhone**). Avec un casque Bluetooth qui diffuse du son, la connexion du cube peut échouer : mets le son en pause le temps de la connexion. La page garde un *journal de connexion* copiable pour diagnostiquer.
-- **Algos PLL** : écrits de mémoire, puis vérifiés par le moteur (couche du haut seulement, aucune pièce retournée, forme du cycle attendue, et les 21 cas sont bien différents). Le moteur ne peut pas vérifier l'attribution exacte des noms dans une paire (par exemple Ua / Ub) : en cas d'inversion, corrige `src/trainer.js`.
-- **Les tests ne couvrent ni un vrai navigateur ni le vrai cube** : l'interface est testée avec un faux DOM et un cube simulé.
+- **Only one cube model tested**: a GiiKER (name `Gi…`). Other smart cubes are not supported.
+- **The GiiKER only sees face turns**: no slices and no rotations. The app copes with this: the presets' setup moves do not use wide moves (`Lw`, `Dw`...), only faces and the `M` and `E` slices, which the tracker knows how to recognize.
+- **Bluetooth**: Chrome/Chromium/Edge only (Android included, **not iPhone**). With a Bluetooth headset that is playing audio, connecting the cube may fail: pause the sound while connecting. The page keeps a copyable *connection log* to help diagnose problems.
+- **PLL algorithms**: written from memory, then checked by the engine (top layer only, no flipped pieces, the expected cycle shape, and all 21 cases are different). The engine cannot check the exact name assignment within a pair (for example Ua / Ub): if they are swapped, fix `src/trainer.js`.
+- **The tests cover neither a real browser nor a real cube**: the UI is tested with a fake DOM and a simulated cube.
 
-## Organisation du dépôt
+## Repository layout
 
 ```
-src/    moteur : cube, blind, suivi, décodage GiiKER, entraînement, géométrie 3D, préréglages
-web/    application (index.html, app.js, bluetooth.js, sound.js, style.css)
-test/   tests (node --test), avec un faux DOM et un faux cube Bluetooth
-scripts/  outils en ligne de commande
-run.sh  lance l'application en local
+src/    engine: cube, blind, tracker, GiiKER decoding, trainer, 3D geometry, presets
+web/    the app (index.html, app.js, bluetooth.js, sound.js, style.css)
+test/   tests (node --test), with a fake DOM and a fake Bluetooth cube
+scripts/  command-line tools
+run.sh  runs the app locally
 ```
 
-## Remerciements
+## Credits
 
-- **[cstimer](https://github.com/cs0x7f/cstimer)** (GPL-3.0) : le décodage des paquets du GiiKER est porté de son code.
-- **[J Perm](https://jperm.net)** : son tutoriel de blindfold a servi de référence pour la méthode et le lettrage.
+- **[cstimer](https://github.com/cs0x7f/cstimer)** (GPL-3.0): the GiiKER packet decoding is ported from its code.
+- **[J Perm](https://jperm.net)**: his blindfold tutorial was used as the reference for the method and the lettering.
 
-Ce projet n'est affilié ni à Rubik's, ni à GiiKER, ni à J Perm, ni à cstimer.
+This project is not affiliated with Rubik's, GiiKER, J Perm or cstimer.
 
-## Licence
+## License
 
-**GNU GPL v3 ou ultérieure** (voir [`LICENSE`](LICENSE)). Elle est imposée par le code porté depuis cstimer, qui est lui-même sous GPL v3.
+**GNU GPL v3 or later** (see [`LICENSE`](LICENSE)). It is required by the code ported from cstimer, which is itself under GPL v3.

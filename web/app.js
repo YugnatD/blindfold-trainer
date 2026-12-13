@@ -11,7 +11,7 @@ import { CUBIE_POSITIONS, cubieKey, cubieTransform, plateTransform, stickerLocal
 const $ = (sel) => document.querySelector(sel);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-// ------------------------------------------------------------------ état
+// ------------------------------------------------------------------ state
 
 const S = {
   cube: Cube.solved(),
@@ -24,12 +24,12 @@ const S = {
   wide: false,
   stepRanges: [],
   opts: { letters: true, blind: false, hints: true, view3d: true, anim: true, sound: true },
-  wrongAt: 0, // instant où le cube est sorti de la séquence attendue (0 = sur la voie)
+  wrongAt: 0, // time when the cube left the expected sequence (0 = on track)
   tab: 'bld', // 'bld' | 'train'
   bt: null, // {conn, synced}
 };
 
-function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* stockage indisponible */ } }
+function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ } }
 function load(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
 
 function setStatus(msg, isErr = false) {
@@ -50,7 +50,7 @@ const presetFields = (name) => {
   };
 };
 const DEFAULT_CFG = { ...presetFields(DEFAULT_PRESET), parity: 'preset', parityAlg: '', lettering: '' };
-// Réglages enregistrés : on les ignore s'ils viennent d'un préréglage qui n'existe plus (anciennes versions)
+// Saved settings: ignored if they come from a preset that no longer exists (older versions)
 const storedCfg = load('bld-cfg', {});
 let cfg = presets[storedCfg.preset] || storedCfg.preset === 'custom' ? { ...DEFAULT_CFG, ...storedCfg } : { ...DEFAULT_CFG };
 
@@ -71,7 +71,7 @@ function fieldsToCfg() {
   };
 }
 
-/** "L D M E" -> ['L','D','M','E'] (vide = tous les mouvements) ; refuse un nom de mouvement inconnu. */
+/** "L D M E" -> ['L','D','M','E'] (empty = all moves); rejects an unknown move name. */
 function parseBases(text) {
   const list = text.split(/[\s,]+/).filter(Boolean);
   if (!list.length) return undefined;
@@ -97,24 +97,24 @@ function buildSolver() {
     const L = (t) => solver.lettering.letter(solver.types[t].bufferLoc);
     const T = (t) => solver.lettering.letter(solver.types[t].target);
     const info = [];
-    for (const [type, name] of [['edge', 'Arêtes'], ['corner', 'Coins']]) {
+    for (const [type, name] of [['edge', 'Edges'], ['corner', 'Corners']]) {
       const t = solver.types[type];
-      info.push(`${name} : buffer ${L(type)}, cible de l'algo ${T(type)}${t.rotation ? ` (algo tourné : ${t.rotation})` : ''}`);
+      info.push(`${name}: buffer ${L(type)}, algorithm target ${T(type)}${t.rotation ? ` (rotated algorithm: ${t.rotation})` : ''}`);
       info.push(`  ${algToString(t.tokens)}`);
     }
     const un = solver.unreachable;
-    if (un.edge.length || un.corner.length) info.push(`⚠ lettres sans mise en place : arêtes ${un.edge.join('') || '—'}, coins ${un.corner.join('') || '—'}`);
+    if (un.edge.length || un.corner.length) info.push(`⚠ letters without a setup move: edges ${un.edge.join('') || '—'}, corners ${un.corner.join('') || '—'}`);
     $('#solverInfo').textContent = info.join('\n');
-    setStatus('Réglages appliqués');
+    setStatus('Settings applied');
     return true;
   } catch (e) {
-    setStatus(`Réglages invalides : ${e.message}`, true);
+    setStatus(`Invalid settings: ${e.message}`, true);
     $('#solverInfo').textContent = e.message;
     return false;
   }
 }
 
-// ------------------------------------------------------------------ cube virtuel
+// ------------------------------------------------------------------ virtual cube
 
 const ORIGIN = { U: [3, 0], L: [0, 3], F: [3, 3], R: [6, 3], B: [9, 3], D: [3, 6] };
 const stickerEls = [];
@@ -131,18 +131,18 @@ function buildCube() {
   }
 }
 
-// ---- vue 3D : chaque sticker est placé par sa géométrie (position de la pièce + normale de la face).
-// Axes CSS : x droite, y VERS LE BAS, z vers l'observateur ; ceux du moteur : y vers le haut.
+// ---- 3D view: each sticker is placed by its geometry (piece position + face normal).
+// CSS axes: x right, y DOWN, z toward the viewer; the engine's: y up.
 const sticker3d = [];
-const cubieEls = new Map(); // "x,y,z" -> élément
+const cubieEls = new Map(); // "x,y,z" -> element
 const view = { rx: -26, ry: -38 };
 
 function applyView() {
   $('#scene').style.transform = `rotateX(${view.rx}deg) rotateY(${view.ry}deg)`;
 }
 
-// Chaque petite pièce est un vrai bloc : 6 faces noires + ses stickers incrustés. Une couche qui
-// tourne emporte donc ses pièces entières (côtés noirs compris) au lieu de stickers qui flottent.
+// Each little piece is a real block: 6 black faces + its inlaid stickers. A layer that
+// turns therefore carries its whole pieces (black sides included) instead of floating stickers.
 function build3D() {
   const scene = $('#scene');
   for (const pos of CUBIE_POSITIONS) {
@@ -172,7 +172,7 @@ function build3D() {
   host.addEventListener('pointermove', (e) => {
     if (!drag) return;
     view.ry += (e.clientX - drag.x) * 0.5;
-    // au doigt, le glissement vertical fait défiler la page (touch-action: pan-y) : on ne tourne qu'à l'horizontale
+    // with a finger, vertical dragging scrolls the page (touch-action: pan-y): we only rotate horizontally
     if (e.pointerType !== 'touch') view.rx = Math.max(-90, Math.min(90, view.rx - (e.clientY - drag.y) * 0.5));
     drag = { x: e.clientX, y: e.clientY };
     applyView();
@@ -188,11 +188,11 @@ function resetView() {
   applyView();
 }
 
-// ---- animation : file d'attente de tours ; plus la file est longue, plus on accélère.
+// ---- animation: queue of turns; the longer the queue, the faster we play.
 const CAN_ANIM = typeof window !== 'undefined';
 const animQueue = [];
 let anim = null;
-let shown = Cube.solved(); // état affiché par la vue 3D (en retard sur S.cube pendant une animation)
+let shown = Cube.solved(); // state shown by the 3D view (lags behind S.cube during an animation)
 
 function resetCubieTransforms(cubies) {
   for (const pos of cubies) {
@@ -209,7 +209,7 @@ function pumpAnim() {
   shown = item.before;
   paintAll(sticker3d, shown);
   resetCubieTransforms(a.cubies);
-  void $('#scene').offsetWidth; // force le recalcul avant de lancer la transition
+  void $('#scene').offsetWidth; // force a reflow before starting the transition
   const ms = Math.max(55, Math.round(a.ms / (1 + animQueue.length * 0.8)));
   for (const pos of a.cubies) {
     const c = cubieEls.get(cubieKey(pos));
@@ -227,7 +227,7 @@ function endAnim(item) {
   else { shown = displayCube(); paintAll(sticker3d, shown); }
 }
 
-/** Coupe toute animation en cours et affiche l'état courant tout de suite. */
+/** Cuts any running animation and shows the current state right away. */
 function resetAnim() {
   animQueue.length = 0;
   if (anim) { clearTimeout(anim.timer); resetCubieTransforms(anim.cubies); anim = null; }
@@ -242,14 +242,14 @@ function queueAnim(token, before, after) {
 }
 
 /**
- * Le cube à afficher. Pendant l'exécution, c'est le cube tel que tu le tiens : après une tranche (M, E) un cube
- * connecté se rapporte par rapport à ses centres, et le suivi sait de combien il est tourné.
+ * The cube to display. During execution, it is the cube as you hold it: after a slice (M, E) a connected cube
+ * reports relative to its centers, and the tracker knows by how much it is rotated.
  */
 function displayCube() {
   return activeTracker()?.spatial ?? S.cube;
 }
 
-/** Le suivi qui pilote l'affichage : celui de l'exécution BLD, ou celui du cas d'entraînement en cours. */
+/** The tracker driving the display: the BLD execution one, or the current training case's. */
 function activeTracker() {
   if (S.mode === 'exec') return S.tracker;
   if (S.mode === 'train' && (T.phase === 'scramble' || T.phase === 'solve')) return T.tracker;
@@ -276,13 +276,13 @@ function paintAll(list, cube) {
 
 function renderCube() {
   paintAll(stickerEls, displayCube());
-  if (anim || animQueue.length) paintAll(sticker3d, shown); // pendant une animation, la vue 3D garde l'état affiché
+  if (anim || animQueue.length) paintAll(sticker3d, shown); // during an animation, the 3D view keeps the state it is showing
   else { shown = displayCube(); paintAll(sticker3d, shown); }
   document.body.classList.toggle('blind', S.opts.blind);
   document.body.classList.toggle('v3d', S.opts.view3d);
 }
 
-// ------------------------------------------------------------------ mouvements
+// ------------------------------------------------------------------ moves
 
 function doMove(token, { undo = false } = {}) {
   const prev = S.cube;
@@ -296,11 +296,11 @@ function doMove(token, { undo = false } = {}) {
   if (S.mode === 'exec') {
     S.tracker.move(token);
     checkError(S.tracker);
-    show = S.tracker.lastDisplay; // dans le sens où le cube est tenu (token nul = pas d'animation, affichage direct)
+    show = S.tracker.lastDisplay; // in the orientation the cube is held (null token = no animation, direct display)
     if (S.tracker.onTrack) S.wrongAt = 0;
     else if (!S.wrongAt) {
       S.wrongAt = Date.now();
-      if (S.bt) setTimeout(render, WRONG_DELAY_MS + 30); // l'erreur ne s'affiche que si elle dure
+      if (S.bt) setTimeout(render, WRONG_DELAY_MS + 30); // the error is only shown if it lasts
     }
   } else if (activeTracker()) {
     const res = T.tracker.move(token);
@@ -316,13 +316,13 @@ function undoMove() {
   if (last) doMove(invertAlg([last])[0], { undo: true });
 }
 
-// Avec un cube connecté, une tranche (M, E) arrive en deux paquets : entre les deux, l'état n'est pas encore celui
-// attendu. On n'affiche donc « mauvais mouvement » que si l'écart dure plus que ce délai.
+// With a connected cube, a slice (M, E) arrives in two packets: between them, the state is not yet the expected
+// one. So we only show "wrong move" if the deviation lasts longer than this delay.
 const WRONG_DELAY_MS = 350;
 
-// Buzzer d'erreur. On buzze à chaque NOUVEAU mauvais mouvement (pas une fois par erreur), pour que les yeux fermés on
-// sache qu'on s'enfonce ; il se tait dès qu'on est revenu sur la voie. Avec un cube connecté, une tranche arrive en
-// deux paquets (état faux entre les deux) : on attend donc que l'écart dure, comme pour l'affichage rouge.
+// Error buzzer. We buzz on every NEW wrong move (not once per error), so that with your eyes closed you
+// know you are digging deeper; it goes quiet as soon as you are back on track. With a connected cube, a slice arrives in
+// two packets (wrong state in between): so we wait for the deviation to last, as for the red display.
 const feedback = { buzzedLen: 0, timer: null };
 function resetFeedback() {
   clearTimeout(feedback.timer);
@@ -344,7 +344,7 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.key === 'Backspace') { e.preventDefault(); undoMove(); return; }
   const k = e.key.toLowerCase();
-  if (k === 'w') { e.preventDefault(); S.wide = true; setStatus('double couche : tape une face'); return; }
+  if (k === 'w') { e.preventDefault(); S.wide = true; setStatus('wide move: press a face key'); return; }
   let base = KEY_FACE[k] ?? ('mesxyz'.includes(k) && k.length === 1 ? (k === 'm' || k === 'e' || k === 's' ? k.toUpperCase() : k) : null);
   if (!base) return;
   e.preventDefault();
@@ -355,7 +355,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 function buildMoveButtons() {
-  // les 12 mouvements de faces toujours visibles ; doubles couches, tranches et rotations repliés (utile sur téléphone)
+  // the 12 face moves are always visible; wide moves, slices and rotations are collapsed (useful on a phone)
   const groups = [
     [$('#moveButtons'), [['U', "U'", 'D', "D'", 'L', "L'"], ['R', "R'", 'F', "F'", 'B', "B'"]]],
     [$('#moveButtonsMore'), [['Uw', "Uw'", 'Dw', "Dw'", 'Lw', "Lw'"], ['Rw', "Rw'", 'Fw', "Fw'", 'Bw', "Bw'"],
@@ -368,11 +368,11 @@ function buildMoveButtons() {
       host.appendChild(b);
     }
   }
-  // grand écran : tout est visible ; téléphone : replié
+  // large screen: everything visible; phone: collapsed
   $('#moreMoves').open = typeof matchMedia !== 'function' || matchMedia('(min-width: 701px)').matches;
 }
 
-// ------------------------------------------------------------------ mélange / mémo
+// ------------------------------------------------------------------ scramble / memo
 
 function randomScramble(n = 22) {
   const out = [];
@@ -393,7 +393,7 @@ function computePlan() {
     S.plan = S.solver.plan(S.cube);
   } catch (e) {
     S.plan = null;
-    setStatus(`Calcul impossible : ${e.message}`, true);
+    setStatus(`Cannot compute: ${e.message}`, true);
   }
   if (S.mode !== 'train') S.mode = 'free';
   S.tracker = null;
@@ -403,7 +403,7 @@ function newState(scrambleStr) {
   try {
     S.cube = Cube.solved().apply(scrambleStr);
   } catch (e) {
-    setStatus(`Mélange invalide : ${e.message}`, true);
+    setStatus(`Invalid scramble: ${e.message}`, true);
     return;
   }
   resetAnim();
@@ -419,12 +419,12 @@ function renderMemo() {
   pairs($('#memoEdges'), m?.edges.pairs);
   pairs($('#memoCorners'), m?.corners.pairs);
   const par = $('#memoParity');
-  par.replaceChildren(el('span', `tag${m?.parity ? ' yes' : ''}`, !m ? '—' : m.parity ? 'OUI : arêtes et coins impairs' : 'non'));
-  const cyc = (name, mm) => mm.cycles.map((c) => `${name} ${{ buffer: 'depuis le buffer', cycle: 'nouveau cycle', twist: 'pièce vrillée' }[c.kind]} : ${c.letters.join('') || '(rien)'}`).join('\n');
-  $('#memoCycles').textContent = m ? `${cyc('Arêtes', m.edges)}\n${cyc('Coins', m.corners)}${S.plan.warnings.length ? '\n⚠ ' + S.plan.warnings.join('\n⚠ ') : ''}` : '';
+  par.replaceChildren(el('span', `tag${m?.parity ? ' yes' : ''}`, !m ? '—' : m.parity ? 'yes: odd edges and corners' : 'no'));
+  const cyc = (name, mm) => mm.cycles.map((c) => `${name} ${{ buffer: 'from the buffer', cycle: 'new cycle', twist: 'twisted piece' }[c.kind]}: ${c.letters.join('') || '(nothing)'}`).join('\n');
+  $('#memoCycles').textContent = m ? `${cyc('Edges', m.edges)}\n${cyc('Corners', m.corners)}${S.plan.warnings.length ? '\n⚠ ' + S.plan.warnings.join('\n⚠ ') : ''}` : '';
 }
 
-// ------------------------------------------------------------------ exécution
+// ------------------------------------------------------------------ execution
 
 function flatTokens() {
   return S.plan.steps.flatMap((st, si) => [
@@ -443,7 +443,7 @@ function renderSteps() {
   S.plan.steps.forEach((st, si) => {
     const li = el('li', 'step');
     li.dataset.si = si;
-    li.append(el('span', 'letter', st.letter ?? '⇄'), el('span', 'phase', { edges: 'arêtes', corners: 'coins', parity: 'parité' }[st.phase]));
+    li.append(el('span', 'letter', st.letter ?? '⇄'), el('span', 'phase', { edges: 'edges', corners: 'corners', parity: 'parity' }[st.phase]));
     const moves = el('span', 'moves');
     const start = g;
     const group = (cls, tokens, label) => {
@@ -460,7 +460,7 @@ function renderSteps() {
       moves.append(grp);
     };
     group('setup', st.setup);
-    group('swap', st.alg, st.phase === 'parity' ? 'parité' : 'échange');
+    group('swap', st.alg, st.phase === 'parity' ? 'parity' : 'swap');
     group('undo', st.undo);
     li.append(moves);
     ol.append(li);
@@ -495,24 +495,24 @@ function renderBanner() {
   b.replaceChildren();
   if (S.mode !== 'exec' || !t) {
     b.textContent = S.plan
-      ? S.plan.steps.length ? 'Mémorise le mémo, puis appuie sur « Commencer ».' : 'Rien à faire : le cube est déjà résolu.'
-      : 'Fais un mélange, mémorise, puis commence.';
+      ? S.plan.steps.length ? 'Memorize the memo, then press "Start".' : 'Nothing to do: the cube is already solved.'
+      : 'Make a scramble, memorize, then start.';
     return;
   }
   const step = currentStep();
   if (t.done) {
     const ok = S.cube.isSolved();
     b.classList.add(ok ? 'ok' : 'bad');
-    b.textContent = ok ? '✓ Terminé : le cube est résolu !' : 'Séquence terminée mais le cube n\'est pas résolu (rotation du cube ?).';
+    b.textContent = ok ? '✓ Done: the cube is solved!' : 'Sequence finished but the cube is not solved (cube rotation?).';
     return;
   }
   if (!t.onTrack && !(S.bt && Date.now() - S.wrongAt < WRONG_DELAY_MS)) {
     b.classList.add('bad');
-    b.append('Mauvais mouvement. Corrige avec :', el('span', 'big', algToString(t.correction)));
+    b.append('Wrong move. Fix it with:', el('span', 'big', algToString(t.correction)));
     return;
   }
   const n = S.plan.steps.indexOf(step) + 1;
-  const what = step.letter ? `Lettre ${step.letter}` : 'Parité';
+  const what = step.letter ? `Letter ${step.letter}` : 'Parity';
   b.append(`${what}  (${n}/${S.plan.steps.length})`);
   if (S.opts.hints && t.next) b.append(el('span', 'big', moveToString(t.next)));
 }
@@ -521,11 +521,11 @@ function startExec() {
   if (!S.solver) return;
   stopTrain();
   resetFeedback();
-  S.cube = S.cube.normalizeOrientation(); // le plan suppose le cube tenu blanc dessus, vert devant
+  S.cube = S.cube.normalizeOrientation(); // the plan assumes the cube is held white on top, green in front
   S.wrongAt = 0;
-  computePlan(); // repart de l'état actuel du cube
+  computePlan(); // start again from the cube's current state
   if (!S.plan || !S.plan.steps.length) { render(); return; }
-  if (!S.plan.verified) setStatus(`Attention : ${S.plan.warnings.join(' ')}`, true);
+  if (!S.plan.verified) setStatus(`Warning: ${S.plan.warnings.join(' ')}`, true);
   S.tracker = new Tracker(S.cube, flatTokens());
   S.mode = 'exec';
   render();
@@ -537,11 +537,11 @@ function stopExec() {
   render();
 }
 
-// ------------------------------------------------------------------ enregistreur
+// ------------------------------------------------------------------ recorder
 
 function renderRecorder() {
   const alg = algToString(simplifyAlg(S.rec));
-  $('#recAlg').textContent = alg || (S.mode === 'record' ? '… fais tes mouvements' : '—');
+  $('#recAlg').textContent = alg || (S.mode === 'record' ? '… make your moves' : '—');
 }
 
 function startRecord() {
@@ -553,7 +553,7 @@ function startRecord() {
   S.mode = 'record';
   S.tracker = null;
   $('#recOut').textContent = '';
-  setStatus('Enregistrement : cube remis à zéro');
+  setStatus('Recording: cube reset');
   render();
 }
 
@@ -561,25 +561,25 @@ function stopRecord() {
   if (S.mode !== 'record') return;
   S.mode = 'free';
   const alg = algToString(simplifyAlg(S.rec));
-  if (!alg) { $('#recOut').textContent = 'Aucun mouvement enregistré.'; render(); return; }
+  if (!alg) { $('#recOut').textContent = 'No moves recorded.'; render(); return; }
   const d = describeAlg(alg);
   $('#recOut').textContent = formatDescription(d) + '\n\n' + (d.isPureSwap
-    ? "→ échange propre d'une seule paire de pièces."
-    : '→ effet plus complexe qu\'un échange simple (des pièces sont déplacées en plus : effets de bord).');
+    ? '→ a clean swap of a single pair of pieces.'
+    : '→ effect more complex than a simple swap (see above).');
   setStatus('');
   render();
 }
 
-// ------------------------------------------------------------------ cube physique (Bluetooth)
+// ------------------------------------------------------------------ physical cube (Bluetooth)
 
 function setBtState(text, on = false) {
   const e = $('#btState');
   e.textContent = text;
   e.className = `btState${on ? ' on' : ''}`;
-  $('#btnBt').textContent = S.bt ? 'Déconnecter' : '🔵 Connecter le cube';
+  $('#btnBt').textContent = S.bt ? 'Disconnect' : '🔵 Connect the cube';
 }
 
-/** Un paquet du cube physique : on en déduit les mouvements et on les rejoue sur le cube virtuel. */
+/** A packet from the physical cube: we derive the moves from it and replay them on the virtual cube. */
 function onCubePacket(pkt) {
   if (!S.bt) return;
   if (!S.bt.synced) {
@@ -591,12 +591,12 @@ function onCubePacket(pkt) {
     stopTrain();
     computePlan();
     rebuildAll();
-    setStatus('Cube physique synchronisé');
+    setStatus('Physical cube synchronized');
     return;
   }
   const r = deriveMoves(S.cube, pkt);
   if (r.resync) {
-    // le cube a changé de façon inexplicable (mouvements manqués) : on s'aligne sur son état
+    // the cube changed in an unexplained way (missed moves): we align with its state
     S.cube = Cube.fromFacelets(pkt.facelets);
     resetAnim();
     S.hist = [];
@@ -604,7 +604,7 @@ function onCubePacket(pkt) {
     stopTrain();
     computePlan();
     rebuildAll();
-    setStatus(wasExec ? 'Mouvements manqués : exécution arrêtée, cube resynchronisé' : 'Cube resynchronisé', wasExec);
+    setStatus(wasExec ? 'Missed moves: execution stopped, cube resynchronized' : 'Cube resynchronized', wasExec);
     return;
   }
   r.moves.forEach((m) => doMove(m));
@@ -618,45 +618,45 @@ function btLog(line) {
 }
 
 async function toggleBluetooth() {
-  if (S.bt) { S.bt.conn.disconnect(); S.bt = null; setBtState('déconnecté'); return; }
+  if (S.bt) { S.bt.conn.disconnect(); S.bt = null; setBtState('disconnected'); return; }
   if (!bluetoothSupported()) {
-    btLog(`Web Bluetooth indisponible dans ce navigateur : ${typeof navigator !== 'undefined' ? navigator.userAgent : '?'}`);
-    setStatus("Web Bluetooth indisponible : utilise Chrome, Chromium ou Edge (Firefox ne le gère pas ; sur Linux, active chrome://flags/#enable-web-bluetooth).", true);
+    btLog(`Web Bluetooth is not available in this browser: ${typeof navigator !== 'undefined' ? navigator.userAgent : '?'}`);
+    setStatus("Web Bluetooth is not available: use Chrome, Chromium or Edge (Firefox does not support it; on Linux enable chrome://flags/#enable-web-bluetooth).", true);
     return;
   }
   const conn = new GiikerConnection({
     onPacket: onCubePacket,
-    onDisconnect: () => { if (S.bt?.conn === conn) { S.bt = null; setBtState('déconnecté'); setStatus('Cube déconnecté', true); } },
-    onError: (e) => setStatus(`Paquet illisible : ${e.message}`, true),
-    onStatus: (msg) => { setStatus(msg); setBtState('connexion…'); },
+    onDisconnect: () => { if (S.bt?.conn === conn) { S.bt = null; setBtState('disconnected'); setStatus('Cube disconnected', true); } },
+    onError: (e) => setStatus(`Unreadable packet: ${e.message}`, true),
+    onStatus: (msg) => { setStatus(msg); setBtState('connecting…'); },
     onLog: btLog,
   });
-  btLog(`──── nouvelle connexion ${new Date().toLocaleTimeString()} ────`);
+  btLog(`──── new connection ${new Date().toLocaleTimeString()} ────`);
   $('#btLogCard').open = true;
   S.bt = { conn, synced: false };
-  setBtState('connexion…');
-  setStatus('Connexion en cours… tourne le cube régulièrement pour qu\'il reste éveillé (si du son passe sur un casque Bluetooth, mets-le en pause le temps de la connexion)');
+  setBtState('connecting…');
+  setStatus('Connecting… turn the cube regularly to keep it awake (if audio is playing on a Bluetooth headset, pause it while connecting)');
   try {
     await conn.connect();
-    setBtState(`${conn.name} connecté`, true);
-    conn.battery().then((b) => { if (b != null && S.bt?.conn === conn) setBtState(`${conn.name} · batterie ${b}%`, true); });
+    setBtState(`${conn.name} connected`, true);
+    conn.battery().then((b) => { if (b != null && S.bt?.conn === conn) setBtState(`${conn.name} · battery ${b}%`, true); });
   } catch (e) {
     conn.disconnect();
     S.bt = null;
-    setBtState('non connecté');
-    btLog(`ÉCHEC : ${e?.name} — ${e?.message}`);
+    setBtState('not connected');
+    btLog(`FAILED: ${e?.name} — ${e?.message}`);
     setStatus(explainError(e), true);
   }
 }
 
-// ------------------------------------------------------------------ entraînement (PLL et algos du blind)
+// ------------------------------------------------------------------ training (PLLs and BLD algorithms)
 
 const trainStats = new Stats({ load: () => load('bld-train-stats', {}), save: (d) => store('bld-train-stats', d) });
 const allIds = (g) => GROUPS[g].cases.map((c) => c.id);
 const T = {
   group: 'pll', auf: true, showAlg: false, auto: true,
-  sel: { pll: allIds('pll'), bld: allIds('bld') }, // cas inclus dans l'entraînement
-  phase: 'idle', // idle | scramble (cube physique : on le met dans l'état du cas) | solve | done
+  sel: { pll: allIds('pll'), bld: allIds('bld') }, // cases included in the training
+  phase: 'idle', // idle | scramble (physical cube: we put it in the case's state) | solve | done
   kase: null, tracker: null,
   t0: 0, ms: 0, mistakes: 0, wrongAt: 0, counted: false, revealed: false,
   timer: null, nextTimer: null, lastId: null,
@@ -695,7 +695,7 @@ function beginSolve(prev = null) {
   T.phase = 'solve';
   resetFeedback();
   const t = new Tracker(S.cube, T.kase.solution.map((m) => ({ ...m })));
-  if (prev) { t.frame = prev.frame; t.spatial = prev.spatial; } // le cube est déjà tenu dans une certaine orientation
+  if (prev) { t.frame = prev.frame; t.spatial = prev.spatial; } // the cube is already held in a given orientation
   T.tracker = t;
 }
 
@@ -703,7 +703,7 @@ function trainNext(forceId = null) {
   clearInterval(T.timer);
   clearTimeout(T.nextTimer);
   const entries = trainEntries();
-  if (!entries.length && !forceId) { stopTrain(); setStatus('Sélectionne au moins un cas', true); render(); return; }
+  if (!entries.length && !forceId) { stopTrain(); setStatus('Select at least one case', true); render(); return; }
   const id = forceId ?? pickCase(entries.map((e) => e.id), trainStats, Math.random, T.lastId);
   const entry = GROUPS[T.group].cases.find((e) => e.id === id);
   T.kase = buildCase(entry, { auf: T.auf && entry.auf !== false });
@@ -713,17 +713,17 @@ function trainNext(forceId = null) {
   if (S.mode === 'exec') { S.tracker = null; }
   S.mode = 'train';
   if (S.bt) {
-    // cube physique : on ne peut pas lui imposer un état. On lui fait faire le mélange du cas, depuis le cube résolu.
+    // physical cube: we cannot force a state on it. We have it perform the case's scramble, from the solved cube.
     if (!S.cube.isSolved()) {
       stopTrain();
-      setStatus('Remets d\'abord le cube physique à l\'état résolu', true);
+      setStatus('Put the physical cube back in the solved state first', true);
       render();
       return;
     }
     T.phase = 'scramble';
     T.tracker = new Tracker(S.cube, T.kase.scramble.map((m) => ({ ...m })));
   } else {
-    S.cube = T.kase.start; // cube virtuel : on pose directement l'état du cas
+    S.cube = T.kase.start; // virtual cube: we set the case's state directly
     S.hist = [];
     beginSolve();
     resetAnim();
@@ -731,7 +731,7 @@ function trainNext(forceId = null) {
   render();
 }
 
-/** Appelé après chaque mouvement quand un cas est en cours. */
+/** Called after every move while a case is in progress. */
 function trainOnMove(res) {
   const t = T.tracker;
   checkError(t);
@@ -745,7 +745,7 @@ function trainOnMove(res) {
   else if (!T.wrongAt) {
     T.wrongAt = Date.now();
     T.counted = false;
-    // avec un cube connecté, une tranche arrive en 2 paquets : l'écart ne compte comme une erreur que s'il dure
+    // with a connected cube, a slice arrives in 2 packets: the deviation only counts as an error if it lasts
     const count = () => { if (T.phase === 'solve' && !T.tracker.onTrack && !T.counted) { T.counted = true; T.mistakes += 1; render(); } };
     if (S.bt) setTimeout(count, WRONG_DELAY_MS + 30); else count();
   }
@@ -804,25 +804,25 @@ function renderTrain() {
   const wrongNow = tracker && !tracker.onTrack && !(S.bt && Date.now() - T.wrongAt < WRONG_DELAY_MS);
   let seq = null;
   if (T.phase === 'idle') {
-    banner.textContent = 'Choisis une série et clique sur « Cas suivant ».';
+    banner.textContent = 'Choose a series and click "Next case".';
   } else if (T.phase === 'scramble') {
-    banner.append('Mélange d\'abord ton cube (depuis l\'état résolu) :');
+    banner.append('Scramble your cube first (from the solved state):');
     seq = k.scramble;
   } else if (T.phase === 'solve') {
     if (wrongNow) {
       banner.classList.add('bad');
-      banner.append('Mauvais mouvement. Corrige avec :', el('span', 'big', algToString(tracker.correction)));
+      banner.append('Wrong move. Fix it with:', el('span', 'big', algToString(tracker.correction)));
     } else {
-      banner.append(T.revealed || k.entry.auf === false ? `Cas : ${name}` : 'Cas : ? — reconnais-le et fais l\'algo');
+      banner.append(T.revealed || k.entry.auf === false ? `Case: ${name}` : 'Case: ? — recognize it and do the algorithm');
     }
     seq = T.showAlg || T.revealed ? k.solution : null;
   } else if (T.phase === 'done') {
     banner.classList.add('ok');
-    banner.append(`✓ ${fmtMs(T.ms)} — ${name}${T.mistakes ? ` (${T.mistakes} erreur${T.mistakes > 1 ? 's' : ''})` : ''}`);
+    banner.append(`✓ ${fmtMs(T.ms)} — ${name}${T.mistakes ? ` (${T.mistakes} error${T.mistakes > 1 ? 's' : ''})` : ''}`);
     seq = k.solution;
   }
   $('#trTimer').textContent = T.phase === 'solve' && T.t0 ? fmtMs(nowMs() - T.t0) : T.phase === 'done' ? fmtMs(T.ms) : '0.00 s';
-  $('#trErrors').textContent = T.mistakes ? `${T.mistakes} erreur${T.mistakes > 1 ? 's' : ''}` : '';
+  $('#trErrors').textContent = T.mistakes ? `${T.mistakes} error${T.mistakes > 1 ? 's' : ''}` : '';
   const { tokensDone = 0, partial = false } = tracker && T.phase !== 'done' ? tracker.progress : { tokensDone: T.phase === 'done' ? 99 : 0 };
   $('#trSeq').replaceChildren(...(seq ?? []).map((m, i) => {
     const c = el('span', 'chip', moveToString(m));
@@ -835,7 +835,7 @@ function renderTrain() {
   renderTrainStats();
 }
 
-// ------------------------------------------------------------------ rendu global
+// ------------------------------------------------------------------ global rendering
 
 function render() {
   renderCube();
@@ -843,10 +843,10 @@ function render() {
   renderBanner();
   renderProgress();
   renderTrain();
-  // flux audio silencieux : garde le casque Bluetooth éveillé pour que le buzzer ne soit pas avalé. Jamais pendant la
-  // connexion du cube : du son sur le casque gêne la connexion Bluetooth (vu plus tôt).
+  // silent audio stream: keeps the Bluetooth headset awake so the buzzer is not swallowed. Never while the
+  // cube is connecting: audio on the headset interferes with the Bluetooth connection (seen earlier).
   sound.hold('mode', S.opts.sound && (S.mode === 'exec' || S.mode === 'train') && !(S.bt && !S.bt.synced));
-  // pour le CSS : le mode concentration du téléphone masque ce qui ne sert pas pendant une exécution / un entraînement
+  // for the CSS: the phone's focus mode hides what is not needed during an execution / a training session
   document.body.dataset.mode = S.mode;
   document.body.dataset.bt = S.bt?.synced ? '1' : '0';
   $('#btnStop').disabled = S.mode !== 'exec';
@@ -860,17 +860,17 @@ function rebuildAll() {
   render();
 }
 
-// ------------------------------------------------------------------ branchements
+// ------------------------------------------------------------------ wiring
 
 function init() {
   buildCube();
   build3D();
   buildMoveButtons();
   cfgToFields();
-  // Les options doivent être relues AVANT de construire le solveur : sinon le plan était calculé sans tenir
-  // compte de « mouvements standard » et pouvait demander un Dw2 qu'un cube connecté ne sait pas voir.
+  // The options must be read back BEFORE building the solver: otherwise the plan was computed without taking
+  // "standard moves" into account and could ask for a Dw2 that a connected cube cannot see.
   const opts = load('bld-opts', {});
-  delete opts.faceOnly; delete opts.noWide; // anciennes options
+  delete opts.faceOnly; delete opts.noWide; // old options
   Object.assign(S.opts, opts);
   buildSolver();
   $('#optLetters').checked = S.opts.letters;
@@ -889,22 +889,22 @@ function init() {
   $('#optSound').addEventListener('change', (e) => { S.opts.sound = e.target.checked; saveOpts(); });
   $('#btnSoundTest').addEventListener('click', () => {
     const { state } = sound.test();
-    setStatus(state === 'indisponible' ? 'Ton navigateur ne gère pas le son (Web Audio).' : `Test du son : le buzzer arrive dans une seconde (moteur audio : ${state}). Rien ? Vérifie le volume et la sortie audio du PC.`, state === 'indisponible');
+    setStatus(state === 'unavailable' ? 'Your browser does not support sound (Web Audio).' : `Sound test: the buzzer comes in a second (audio engine: ${state}). Nothing? Check the volume and the PC's audio output.`, state === 'unavailable');
   });
-  // le navigateur n'autorise le son qu'après un geste : on le débloque au premier clic / à la première touche
-  // (ensuite il marche aussi pour les mouvements qui viennent du cube Bluetooth)
+  // the browser only allows sound after a gesture: we unlock it on the first click / key press
+  // (after that it also works for moves coming from the Bluetooth cube)
   for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => sound.unlock());
   $('#optHints').addEventListener('change', (e) => { S.opts.hints = e.target.checked; saveOpts(); render(); });
   $('#btnBt').addEventListener('click', toggleBluetooth);
   $('#btnBtLogCopy').addEventListener('click', (e) => {
     e.preventDefault?.();
-    navigator.clipboard?.writeText(btLogLines.join('\n')).then(() => setStatus('Journal copié'), () => setStatus('Copie impossible : sélectionne le texte à la main', true));
+    navigator.clipboard?.writeText(btLogLines.join('\n')).then(() => setStatus('Log copied'), () => setStatus('Copy failed: select the text by hand', true));
   });
-  // fermer ou recharger la page doit libérer le cube, sinon il reste accroché à une connexion fantôme et n'émet plus
+  // closing or reloading the page must release the cube, otherwise it stays stuck on a ghost connection and stops transmitting
   if (typeof window !== 'undefined') window.addEventListener?.('pagehide', () => S.bt?.conn.disconnect());
   $('#btnHint').addEventListener('click', () => document.body.classList.toggle('hintOnce'));
 
-  // ---- entraînement
+  // ---- training
   const savedTrain = load('bld-train', {});
   for (const g of ['pll', 'bld']) {
     const valid = (savedTrain.sel?.[g] ?? []).filter((id) => allIds(g).includes(id));
@@ -925,7 +925,7 @@ function init() {
   $('#trStop').addEventListener('click', () => { stopTrain(); resetAnim(); render(); });
   $('#trReset').addEventListener('click', (e) => {
     e.preventDefault?.();
-    if (typeof confirm === 'function' && !confirm('Effacer toutes les statistiques d\'entraînement ?')) return;
+    if (typeof confirm === 'function' && !confirm('Clear all training statistics?')) return;
     trainStats.reset();
     render();
   });
@@ -943,7 +943,7 @@ function init() {
   $('#btnUndo').addEventListener('click', undoMove);
   $('#btnMemoToggle').addEventListener('click', (e) => {
     const hidden = $('#memo').classList.toggle('hidden');
-    e.target.textContent = hidden ? 'Afficher' : 'Masquer';
+    e.target.textContent = hidden ? 'Show' : 'Hide';
   });
   $('#btnStart').addEventListener('click', () => { startExec(); renderSteps(); render(); });
   $('#btnStop').addEventListener('click', stopExec);
@@ -951,14 +951,14 @@ function init() {
   $('#btnRecStart').addEventListener('click', startRecord);
   $('#btnRecStop').addEventListener('click', stopRecord);
   const recAlg = () => algToString(simplifyAlg(S.rec));
-  $('#btnRecCopy').addEventListener('click', () => navigator.clipboard?.writeText(recAlg()).then(() => setStatus('Copié'), () => setStatus('Copie impossible', true)));
+  $('#btnRecCopy').addEventListener('click', () => navigator.clipboard?.writeText(recAlg()).then(() => setStatus('Copied'), () => setStatus('Copy failed', true)));
   const useRec = (field) => {
     const a = recAlg();
     if (!a) return;
     $(field).value = a;
     $('#cfgPreset').value = 'custom';
     $('#settingsCard').open = true;
-    setStatus('Algo copié dans les réglages : vérifie le buffer puis « Appliquer »');
+    setStatus('Algorithm copied to the settings: check the buffer, then "Apply"');
   };
   $('#btnRecEdge').addEventListener('click', () => useRec('#cfgEdgeAlg'));
   $('#btnRecCorner').addEventListener('click', () => useRec('#cfgCornerAlg'));
@@ -973,19 +973,19 @@ function init() {
   $('#btnCfgReset').addEventListener('click', () => {
     cfg = { ...DEFAULT_CFG };
     cfgToFields();
-    if (buildSolver()) { computePlan(); rebuildAll(); setStatus(`Réglages par défaut rétablis (${DEFAULT_PRESET === 'tPerm' ? 'T-Perm' : DEFAULT_PRESET})`); }
+    if (buildSolver()) { computePlan(); rebuildAll(); setStatus(`Default settings restored (${DEFAULT_PRESET === 'tPerm' ? 'T-Perm' : DEFAULT_PRESET})`); }
   });
   $('#btnCfgApply').addEventListener('click', () => {
     fieldsToCfg();
     if (buildSolver()) { computePlan(); rebuildAll(); }
   });
 
-  // onglet de la dernière visite
+  // tab from the last visit
   S.tab = load('bld-tab', 'bld') === 'train' ? 'train' : 'bld';
   document.body.dataset.tab = S.tab;
   markTab(S.tab);
 
-  // premier mélange pour avoir quelque chose à l'écran
+  // first scramble so there is something on screen
   const s = randomScramble();
   $('#scrambleInput').value = s;
   newState(s);

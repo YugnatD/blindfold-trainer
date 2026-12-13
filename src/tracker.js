@@ -1,22 +1,22 @@
-// Suivi d'exécution : compare l'ÉTAT réel du cube aux états attendus pendant la
-// séquence prévue (mise en place, échange, retour...).
+// Execution tracking: compares the cube's actual STATE with the expected states during the
+// planned sequence (setup, swap, undo...).
 //
-// - Basé sur l'état et non sur les mouvements : R2 fait en R' R' est accepté, L puis M vaut Lw.
-// - Comparaison À UNE ROTATION DU CUBE PRÈS. Un cube connecté ne voit que des tours de faces par
-//   rapport à ses centres : une tranche M faite à la main arrive comme "R" puis "L'", un Dw2 comme "U2".
-//   C'est le même cube, simplement tenu tourné. On compare donc les états après les avoir ramenés à la
-//   même orientation, et on garde en mémoire le "repère" (la rotation entre le cube tel qu'il est
-//   rapporté et le cube tel que tu le tiens).
-// - `spatial` = le cube tel que tu le tiens (pour l'affichage) ; `correction` et `lastDisplay` sont
-//   exprimés dans ce repère, donc dans le sens où tu regardes le cube.
-// - En cas d'erreur, `correction` donne les mouvements pour revenir à la dernière position correcte.
+// - Based on state rather than moves: R2 done as R' R' is accepted, L then M equals Lw.
+// - Comparison UP TO A WHOLE-CUBE ROTATION. A smart cube only sees face turns relative to its
+//   centers: an M slice done by hand arrives as "R" then "L'", a Dw2 as "U2".
+//   It is the same cube, just held rotated. So we compare states after bringing them to the
+//   same orientation, and we remember the "frame" (the rotation between the cube as it is
+//   reported and the cube as you hold it).
+// - `spatial` = the cube as you hold it (for display); `correction` and `lastDisplay` are
+//   expressed in that frame, i.e. in the direction you are looking at the cube.
+// - On error, `correction` gives the moves to get back to the last correct position.
 
 import { parseAlg, invertAlg, ROTATIONS, rotateAlg } from './cube.js';
 
 const norm = (cube) => cube.normalizeOrientation().toFacelets();
 const IDENTITY_FRAME = ROTATIONS.find((r) => r.name === '');
 
-/** Rotation r telle que `actual` tourné par r soit exactement `raw` (null si les états diffèrent vraiment). */
+/** Rotation r such that `actual` rotated by r is exactly `raw` (null if the states really differ). */
 function frameBetween(actual, raw) {
   const target = raw.toFacelets();
   for (const r of ROTATIONS) if (actual.applyPerm(r.perm).toFacelets() === target) return r;
@@ -25,12 +25,12 @@ function frameBetween(actual, raw) {
 
 export class Tracker {
   /**
-   * @param {import('./cube.js').Cube} startCube  cube au départ, tenu dans l'orientation standard
-   * @param {{base:string, amt:number, tag?:any}[]} tokens séquence attendue (tag libre, ex. {si, part})
+   * @param {import('./cube.js').Cube} startCube  cube at the start, held in the standard orientation
+   * @param {{base:string, amt:number, tag?:any}[]} tokens expected sequence (free-form tag, e.g. {si, part})
    */
   constructor(startCube, tokens) {
     this.tokens = tokens.map((t) => ({ ...t }));
-    this.entries = []; // un par quart de tour attendu : {tokenIndex, last, shown, tokens, options:[{key, raw}]}
+    this.entries = []; // one per expected quarter turn: {tokenIndex, last, shown, tokens, options:[{key, raw}]}
     let cube = startCube;
     const opt = (c) => ({ key: norm(c), raw: c });
     this.tokens.forEach((t, ti) => {
@@ -51,9 +51,9 @@ export class Tracker {
 
   reset(startCube = this.startCube) {
     this.startCube = startCube;
-    this.cube = startCube; // le cube tel qu'il est rapporté (repère des centres pour un cube physique)
+    this.cube = startCube; // the cube as it is reported (centers' frame for a physical cube)
     this.frame = IDENTITY_FRAME;
-    this.spatial = startCube; // le cube tel que l'utilisateur le tient
+    this.spatial = startCube; // the cube as the user holds it
     this.idx = 0;
     this.startKey = norm(startCube);
     this.confirmed = this.startKey;
@@ -66,34 +66,34 @@ export class Tracker {
   get done() { return this.idx === this.total && this.onTrack; }
   get onTrack() { return this.wrong.length === 0; }
 
-  /** Mouvements à faire pour revenir sur la bonne voie, dans le sens où l'utilisateur tient le cube. */
+  /** Moves to make to get back on track, in the direction the user holds the cube. */
   get correction() {
     const inv = invertAlg(this.wrong);
     try { return rotateAlg(inv, this.frame.map); } catch { return inv; }
   }
 
-  /** Prochain quart de tour attendu (null si fini). */
+  /** Next expected quarter turn (null if finished). */
   get next() { return this.entries[this.idx]?.shown ?? null; }
 
-  /** Nombre de mouvements (tokens) entièrement faits, et si on est au milieu d'un demi-tour. */
+  /** Number of moves (tokens) fully done, and whether we are in the middle of a half turn. */
   get progress() {
     if (this.idx === 0) return { tokensDone: 0, partial: false };
     const e = this.entries[this.idx - 1];
     return { tokensDone: e.last ? e.tokenIndex + 1 : e.tokenIndex, partial: !e.last };
   }
 
-  /** Tag du mouvement courant (ou du dernier si terminé). */
+  /** Tag of the current move (or of the last one if finished). */
   get currentTag() {
     const { tokensDone } = this.progress;
     return (this.tokens[Math.min(tokensDone, this.tokens.length - 1)] ?? {}).tag;
   }
 
-  /** Le mouvement rapporté, exprimé dans le repère de l'utilisateur (null si on ne sait pas l'exprimer). */
+  /** The reported move, expressed in the user's frame (null if it cannot be expressed). */
   _toSpatial(t) {
     try { return rotateAlg([t], this.frame.map)[0]; } catch { return this.frame === IDENTITY_FRAME ? t : null; }
   }
 
-  /** Renseigne lastDisplay : le mouvement à animer pour passer de `before` à l'affichage courant (null = pas d'animation). */
+  /** Fills in lastDisplay: the move to animate to go from `before` to the current display (null = no animation). */
   _display(before, candidates) {
     const target = this.spatial.toFacelets();
     const token = candidates.find((c) => c && before.apply([c]).toFacelets() === target) ?? null;
@@ -101,8 +101,8 @@ export class Tracker {
   }
 
   /**
-   * Enregistre un mouvement de l'utilisateur.
-   * @returns {'ok'|'wrong'|'done'} (ok aussi quand on revient sur la bonne voie)
+   * Records a move by the user.
+   * @returns {'ok'|'wrong'|'done'} (ok also when getting back on track)
    */
   move(token) {
     const t = typeof token === 'string' ? parseAlg(token)[0] : token;
@@ -110,7 +110,7 @@ export class Tracker {
     this.cube = this.cube.apply([t]);
     const key = norm(this.cube);
 
-    // même mouvement que le dernier faux, en sens inverse : on l'annule
+    // same move as the last wrong one, in the opposite direction: we cancel it
     const last = this.wrong[this.wrong.length - 1];
     if (last && last.base === t.base && (last.amt + t.amt) % 4 === 0) {
       this.wrong.pop();
@@ -119,7 +119,7 @@ export class Tracker {
       return this.wrong.length ? 'wrong' : this._status();
     }
 
-    // l'état correspond-il à un des prochains états attendus ? (même après une erreur : mouvements équivalents)
+    // does the state match one of the next expected states? (even after an error: equivalent moves)
     for (let k = 1; k <= 3 && this.idx + k <= this.total; k++) {
       const entry = this.entries[this.idx + k - 1];
       const hit = entry.options.find((o) => o.key === key);
@@ -135,7 +135,7 @@ export class Tracker {
       return this._status();
     }
 
-    // retour exact à la dernière position correcte par un autre chemin
+    // exact return to the last correct position via another path
     if (this.wrong.length && key === this.confirmed) {
       this.wrong = [];
       this.frame = frameBetween(this.cube, this.confirmedRaw) ?? this.frame;
@@ -144,9 +144,9 @@ export class Tracker {
       return this._status();
     }
 
-    // retour à un état attendu PRÉCÉDENT : l'utilisateur a défait un mouvement, ou bien on avait avancé un cran
-    // trop tôt (une tranche physique arrive en plusieurs paquets, dont un état intermédiaire peut coïncider
-    // avec un état attendu plus loin). On recule simplement, sans compter d'erreur.
+    // return to a PREVIOUS expected state: the user undid a move, or we had advanced one step
+    // too early (a physical slice arrives in several chunks, one intermediate state of which may coincide
+    // with an expected state further on). We simply step back, without counting an error.
     for (let k = 1; k <= 2 && this.idx - k >= 0; k++) {
       const at = this.idx - k;
       const hit = at === 0

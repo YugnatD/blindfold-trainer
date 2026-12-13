@@ -1,8 +1,8 @@
-// Faux DOM minimal pour tester web/app.js sans navigateur.
-// Importer ce module installe `document` en global ; à importer AVANT web/app.js.
+// Minimal fake DOM to test web/app.js without a browser.
+// Importing this module installs `document` globally; import it BEFORE web/app.js.
 
-export const all = []; // tous les éléments créés (les éléments retirés de l'arbre sont marqués `detached`)
-const registry = new Map(); // "#id" -> élément
+export const all = []; // all created elements (elements removed from the tree are marked `detached`)
+const registry = new Map(); // "#id" -> element
 export const docListeners = {};
 
 const detach = (n) => {
@@ -25,7 +25,7 @@ class FakeEl {
   set className(v) { this._cls = new Set(String(v).split(/\s+/).filter(Boolean)); }
   append(...n) { this.children.push(...n); }
   appendChild(n) { this.children.push(n); return n; }
-  replaceChildren(...n) { this.children.forEach(detach); this.children = n; this._text = ''; } // comme un vrai DOM : le texte est effacé aussi
+  replaceChildren(...n) { this.children.forEach(detach); this.children = n; this._text = ''; } // like a real DOM: the text is cleared too
   addEventListener(t, f) { (this.listeners[t] ??= []).push(f); }
   set textContent(v) { this._text = String(v); this.children = []; }
   get textContent() { return this._text + this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); }
@@ -55,7 +55,7 @@ export const $ = (s) => document.querySelector(s);
 export const key = (k, shift = false) =>
   docListeners.keydown.forEach((f) => f({ key: k, shiftKey: shift, target: { tagName: 'BODY' }, preventDefault() {} }));
 
-/** Simule la frappe d'un mouvement {base, amt} (w + face pour les doubles couches, Maj pour l'anti-horaire). */
+/** Simulates typing a move {base, amt} (w + face for wide moves, Shift for counter-clockwise). */
 export const press = (m) => {
   const reps = m.amt === 2 ? 2 : 1;
   for (let i = 0; i < reps; i++) {

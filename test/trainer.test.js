@@ -6,21 +6,21 @@ import { PLL_CASES, BLD_ALGS, GROUPS, buildCase, Stats, pickCase } from '../src/
 
 const seeded = (seed) => () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 
-test('les 21 PLL : couche du haut seulement, aucune pièce retournée, centres fixes, forme du cycle attendue', () => {
+test('the 21 PLLs: top layer only, no flipped piece, fixed centers, expected cycle shape', () => {
   assert.equal(PLL_CASES.length, 21);
   for (const c of PLL_CASES) {
     const d = describeAlg(c.alg);
     const all = [...d.edges, ...d.corners];
-    assert.ok(!d.centersMoved, `${c.id} : centres déplacés`);
-    assert.ok(all.every((x) => x.pieces.every((p) => p.includes('U'))), `${c.id} : touche une autre couche`);
-    assert.ok(all.every((x) => x.shifts.every((s) => s === 0)), `${c.id} : retourne des pièces`);
+    assert.ok(!d.centersMoved, `${c.id}: centers moved`);
+    assert.ok(all.every((x) => x.pieces.every((p) => p.includes('U'))), `${c.id}: touches another layer`);
+    assert.ok(all.every((x) => x.shifts.every((s) => s === 0)), `${c.id}: flips pieces`);
     const lens = (l) => l.map((x) => x.pieces.length).sort().join(',');
-    assert.equal(lens(d.edges), c.shape.e.slice().sort().join(','), `${c.id} : arêtes`);
-    assert.equal(lens(d.corners), c.shape.c.slice().sort().join(','), `${c.id} : coins`);
+    assert.equal(lens(d.edges), c.shape.e.slice().sort().join(','), `${c.id}: edges`);
+    assert.equal(lens(d.corners), c.shape.c.slice().sort().join(','), `${c.id}: corners`);
   }
 });
 
-test('les 21 PLL sont 21 cas DIFFÉRENTS (à un AUF avant/après près) : aucun doublon, aucun oublié', () => {
+test('the 21 PLLs are 21 DIFFERENT cases (up to an AUF before/after): no duplicate, none missing', () => {
   const U = (k) => (k ? [{ base: 'U', amt: k }] : []);
   const classOf = (alg) => {
     let best = null;
@@ -33,34 +33,34 @@ test('les 21 PLL sont 21 cas DIFFÉRENTS (à un AUF avant/après près) : aucun 
   const classes = new Map();
   for (const c of PLL_CASES) {
     const k = classOf(c.alg);
-    assert.ok(!classes.has(k), `${c.id} est le même cas que ${classes.get(k)}`);
+    assert.ok(!classes.has(k), `${c.id} is the same case as ${classes.get(k)}`);
     classes.set(k, c.id);
   }
   assert.equal(classes.size, 21);
-  assert.equal(new Set(PLL_CASES.map((c) => c.id)).size, 21, 'identifiants uniques');
+  assert.equal(new Set(PLL_CASES.map((c) => c.id)).size, 21, 'unique identifiers');
 });
 
-test('chaque PLL est un VRAI PLL : pas de permutation partielle de la couche du haut, résout bien le cube', () => {
+test('every PLL is a REAL PLL: no partial permutation of the top layer, it does solve the cube', () => {
   for (const c of PLL_CASES) {
-    // l'algo seul, appliqué à son état de départ, résout exactement le cube (avec les centres en place)
+    // the alg alone, applied to its starting state, exactly solves the cube (with the centers in place)
     const start = Cube.solved().apply(invertAlg(parseAlg(c.alg)));
     assert.ok(start.apply(c.alg).isSolvedOriented(), c.id);
-    assert.ok(!start.isSolved(), `${c.id} : le cas de départ ne doit pas être résolu`);
-    // seule la couche du haut est touchée : face du bas entière + deux rangées du bas de chaque côté restent résolues
+    assert.ok(!start.isSolved(), `${c.id}: the starting case must not be solved`);
+    // only the top layer is touched: the whole bottom face + the two bottom rows of each side stay solved
     const f = start.toFacelets(), ok = Cube.solved().toFacelets();
-    assert.equal(f.slice(27, 36), ok.slice(27, 36), `${c.id} : face du bas intacte`);
-    for (const side of [9, 18, 36, 45]) assert.equal(f.slice(side + 3, side + 9), ok.slice(side + 3, side + 9), `${c.id} : rangées du bas des côtés intactes`);
+    assert.equal(f.slice(27, 36), ok.slice(27, 36), `${c.id}: bottom face intact`);
+    for (const side of [9, 18, 36, 45]) assert.equal(f.slice(side + 3, side + 9), ok.slice(side + 3, side + 9), `${c.id}: bottom rows of the sides intact`);
   }
 });
 
-test('algos du blind : ce sont bien ceux du moteur (T-perm, J-perm, formule des coins, parité Ra)', () => {
+test('BLD algs: they are indeed the engine\'s (T-perm, J-perm, corner formula, Ra parity)', () => {
   assert.deepEqual(BLD_ALGS.map((a) => a.id), ['bld-T', 'bld-J', 'bld-C', 'bld-P']);
   const corner = describeAlg(BLD_ALGS.find((a) => a.id === 'bld-C').alg);
   assert.deepEqual(corner.corners.map((c) => [...c.pieces].sort()), [['DFR', 'UBL']]);
   assert.deepEqual(Object.keys(GROUPS), ['pll', 'bld']);
 });
 
-test('buildCase : la séquence attendue résout le cas, avec ou sans AUF', () => {
+test('buildCase: the expected sequence solves the case, with or without AUF', () => {
   const rnd = seeded(5);
   for (const entry of [...GROUPS.pll.cases, ...GROUPS.bld.cases]) {
     for (let i = 0; i < 6; i++) {
@@ -72,38 +72,38 @@ test('buildCase : la séquence attendue résout le cas, avec ou sans AUF', () =>
   }
 });
 
-test('buildCase : l\'AUF est tiré au hasard pour les PLL, jamais pour les algos du blind', () => {
+test('buildCase: the AUF is random for PLLs, never for BLD algs', () => {
   const rnd = seeded(9);
   const seen = new Set();
   for (let i = 0; i < 60; i++) {
     const k = buildCase(GROUPS.pll.cases[3], { rnd }); // Ua
     seen.add(`${algToString(k.pre)}|${algToString(k.post)}`);
   }
-  assert.ok(seen.size >= 8, `variété d'AUF : ${seen.size}`);
+  assert.ok(seen.size >= 8, `AUF variety: ${seen.size}`);
   for (const entry of GROUPS.bld.cases) {
     const k = buildCase(entry, { rnd });
     assert.deepEqual([k.pre, k.post], [[], []]);
     assert.equal(algToString(k.solution), algToString(parseAlg(entry.alg)));
   }
-  // option explicite
+  // explicit option
   const none = buildCase(GROUPS.pll.cases[0], { rnd, auf: false });
   assert.equal(algToString(none.solution), algToString(parseAlg(GROUPS.pll.cases[0].alg)));
 });
 
-test('Stats : temps, erreurs, meilleur temps propre, 10 derniers essais, remise à zéro, persistance', () => {
+test('Stats: times, mistakes, best clean time, last 10 trials, reset, persistence', () => {
   let saved = null;
   const st = new Stats({ load: () => ({}), save: (d) => { saved = JSON.parse(JSON.stringify(d)); } });
   assert.equal(st.get('T').n, 0);
   st.record('T', { ms: 5000 });
   st.record('T', { ms: 3000 });
-  st.record('T', { ms: 1000, mistakes: 2 }); // rapide mais avec erreurs : pas un record
+  st.record('T', { ms: 1000, mistakes: 2 }); // fast but with mistakes: not a record
   assert.equal(st.get('T').n, 3);
   assert.equal(st.get('T').best, 3000);
   assert.equal(st.get('T').mistakes, 2);
-  assert.equal(st.avg('T'), 4000, 'moyenne des temps propres seulement');
+  assert.equal(st.avg('T'), 4000, 'average of clean times only');
   for (let i = 0; i < 15; i++) st.record('T', { ms: 2000 });
   assert.equal(st.get('T').recent.length, 10);
-  assert.equal(saved.T.n, 18, 'sauvegardé');
+  assert.equal(saved.T.n, 18, 'saved');
   const again = new Stats({ load: () => saved, save: () => {} });
   assert.equal(again.get('T').n, 18);
   st.reset();
@@ -111,20 +111,20 @@ test('Stats : temps, erreurs, meilleur temps propre, 10 derniers essais, remise 
   assert.deepEqual(saved, {});
 });
 
-test('pickCase : favorise les cas jamais faits, ceux avec erreurs et les lents ; évite de répéter le dernier', () => {
+test('pickCase: favors cases never done, those with mistakes and the slow ones; avoids repeating the last one', () => {
   const st = new Stats();
   const ids = ['A', 'B', 'C', 'D'];
   for (let i = 0; i < 5; i++) { st.record('A', { ms: 2000 }); st.record('B', { ms: 2100 }); }
-  st.record('C', { ms: 9000 }); st.record('C', { ms: 9000 }); // C est lent
-  // D n'a jamais été fait
+  st.record('C', { ms: 9000 }); st.record('C', { ms: 9000 }); // C is slow
+  // D has never been done
   const counts = { A: 0, B: 0, C: 0, D: 0 };
   const rnd = seeded(1);
   for (let i = 0; i < 4000; i++) counts[pickCase(ids, st, rnd)]++;
-  assert.ok(counts.D > counts.A * 2, `jamais fait favorisé : ${JSON.stringify(counts)}`);
-  assert.ok(counts.C > counts.A, `lent favorisé : ${JSON.stringify(counts)}`);
-  for (let i = 0; i < 200; i++) assert.notEqual(pickCase(ids, st, rnd, 'D'), 'D', 'ne répète pas le dernier');
-  assert.equal(pickCase(['X'], st, rnd, 'X'), 'X', 'un seul cas : on le répète');
-  // erreurs récentes -> plus fréquent
+  assert.ok(counts.D > counts.A * 2, `never-done favored: ${JSON.stringify(counts)}`);
+  assert.ok(counts.C > counts.A, `slow favored: ${JSON.stringify(counts)}`);
+  for (let i = 0; i < 200; i++) assert.notEqual(pickCase(ids, st, rnd, 'D'), 'D', 'does not repeat the last one');
+  assert.equal(pickCase(['X'], st, rnd, 'X'), 'X', 'a single case: we repeat it');
+  // recent mistakes -> more frequent
   const st2 = new Stats();
   for (let i = 0; i < 5; i++) { st2.record('A', { ms: 2000 }); st2.record('B', { ms: 2000, mistakes: 1 }); }
   const c2 = { A: 0, B: 0 };

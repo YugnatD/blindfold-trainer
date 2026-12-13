@@ -1,4 +1,4 @@
-// Robustesse de la connexion : lien resté ouvert après un rechargement, échecs transitoires, cube déjà autorisé.
+// Connection robustness: link left open after a reload, transient failures, already-authorized cube.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Cube } from '../src/cube.js';
@@ -7,12 +7,12 @@ import { GiikerConnection } from '../web/bluetooth.js';
 
 const solvedPacket = encodePacket(Cube.solved(), [], { encrypt: true });
 
-/** Faux cube GATT dont on contrôle les échecs de connexion. */
+/** Fake GATT cube whose connection failures we control. */
 function fakeDevice({ failures = [], alreadyConnected = false, name = 'Gi141828', zombie = false, adv = 'ok' } = {}) {
-  // adv : 'ok' = le cube émet ; 'none' = il n'émet pas ; null = le navigateur ne sait pas écouter les annonces
+  // adv: 'ok' = the cube advertises; 'none' = it does not; null = the browser cannot listen for advertisements
   const log = { connectCalls: 0, disconnectCalls: 0, gone: [] };
-  let zombieLink = zombie; // vrai tant que disconnect() n'a pas été appelé
-  const queue = [...failures]; // 'throw' | 'hang' | undefined (= succès) pour chaque appel de connect()
+  let zombieLink = zombie; // true until disconnect() has been called
+  const queue = [...failures]; // 'throw' | 'hang' | undefined (= success) for each connect() call
   const dataChr = {
     listeners: [],
     startNotifications: async () => {},
@@ -23,7 +23,7 @@ function fakeDevice({ failures = [], alreadyConnected = false, name = 'Gi141828'
   const server = {
     connected: alreadyConnected,
     getPrimaryService: async (u) => {
-      if (zombieLink) return new Promise(() => {}); // lien fantôme de l'ancienne page : le service ne répond jamais
+      if (zombieLink) return new Promise(() => {}); // ghost link from the old page: the service never answers
       assert.equal(u, GIIKER_UUIDS.serviceData);
       return { getCharacteristic: async () => dataChr };
     },
@@ -45,7 +45,7 @@ function fakeDevice({ failures = [], alreadyConnected = false, name = 'Gi141828'
         zombieLink = false;
         const was = server.connected;
         server.connected = false;
-        if (was) goneHandlers.forEach((f) => f()); // comme un vrai navigateur : l'événement ne part que si on était connecté
+        if (was) goneHandlers.forEach((f) => f()); // like a real browser: the event only fires if we were connected
       },
     },
     addEventListener(t, f) { if (t === 'gattserverdisconnected') goneHandlers.push(f); else advHandlers.push(f); },
@@ -90,30 +90,30 @@ const mkConn = (extra = {}) => {
   return { conn, ev };
 };
 
-test('échecs transitoires puis succès : réessaie, signale la progression, pas de fausse déconnexion', async () => {
+test('transient failures then success: retries, reports progress, no false disconnection', async () => {
   const f = fakeDevice({ failures: ['throw', 'throw'] });
   const calls = install({ device: f.device });
   const { conn, ev } = mkConn();
   await conn.connect();
-  assert.equal(calls.requestDevice, 1, 'une seule fois la liste');
+  assert.equal(calls.requestDevice, 1, 'the list only once');
   assert.equal(f.log.connectCalls, 3);
   assert.equal(ev.status.length, 2);
-  assert.match(ev.status[0], /nouvelle tentative 2\/3/);
-  assert.equal(ev.disconnects, 0, 'nos propres nettoyages ne comptent pas comme une déconnexion');
-  assert.equal(ev.packets.length, 1, 'état initial reçu');
+  assert.match(ev.status[0], /retrying, attempt 2\/3/);
+  assert.equal(ev.disconnects, 0, 'our own cleanups do not count as a disconnection');
+  assert.equal(ev.packets.length, 1, 'initial state received');
   assert.ok(conn.connected);
 });
 
-test('lien resté ouvert par l\'ancienne page : fermé avant de reconnecter', async () => {
+test('link left open by the old page: closed before reconnecting', async () => {
   const f = fakeDevice({ alreadyConnected: true });
   install({ device: f.device });
   const { conn } = mkConn();
   await conn.connect();
-  assert.ok(f.log.disconnectCalls >= 1, 'ancien lien fermé');
+  assert.ok(f.log.disconnectCalls >= 1, 'old link closed');
   assert.ok(conn.connected);
 });
 
-test('cube déjà autorisé : retrouvé par getDevices, sans ouvrir la liste', async () => {
+test('already-authorized cube: found via getDevices, without opening the list', async () => {
   const f = fakeDevice();
   const calls = install({ device: f.device, getDevices: [{ name: 'Casque' }, f.device] });
   const { conn } = mkConn();
@@ -123,7 +123,7 @@ test('cube déjà autorisé : retrouvé par getDevices, sans ouvrir la liste', a
   assert.equal(conn.reused, true);
 });
 
-test('par défaut on passe toujours par la liste (même si le cube est déjà autorisé) ; reuse sans cube connu aussi', async () => {
+test('by default we always go through the list (even if the cube is already authorized); so does reuse with no known cube', async () => {
   let f = fakeDevice();
   let calls = install({ device: f.device, getDevices: [f.device] });
   await mkConn().conn.connect();
@@ -139,17 +139,17 @@ test('par défaut on passe toujours par la liste (même si le cube est déjà au
   }
 });
 
-test('connexion qui ne répond jamais : délai dépassé, puis réessai', async () => {
+test('connection that never answers: timed out, then retry', async () => {
   const f = fakeDevice({ failures: ['hang', undefined] });
   install({ device: f.device });
   const { conn, ev } = mkConn();
   await conn.connect();
   assert.equal(f.log.connectCalls, 2);
-  assert.match(ev.status[0], /délai dépassé/);
-  assert.ok(f.log.disconnectCalls >= 1, 'la connexion en attente est annulée avant de réessayer');
+  assert.match(ev.status[0], /timed out/);
+  assert.ok(f.log.disconnectCalls >= 1, 'the pending connection is cancelled before retrying');
 });
 
-test('toutes les tentatives échouent : erreur, cube libéré, aucun abonnement qui traîne', async () => {
+test('all attempts fail: error, cube released, no lingering subscription', async () => {
   const f = fakeDevice({ failures: ['throw', 'throw', 'throw', 'throw'] });
   install({ device: f.device });
   const { conn, ev } = mkConn();
@@ -160,7 +160,7 @@ test('toutes les tentatives échouent : erreur, cube libéré, aucun abonnement 
   assert.equal(ev.disconnects, 0);
 });
 
-test('cube déjà autorisé qui ne répond pas : 2 tentatives seulement (puis l\'app proposera la liste)', async () => {
+test('already-authorized cube that does not answer: only 2 attempts (then the app will offer the list)', async () => {
   const f = fakeDevice({ failures: ['throw', 'throw', 'throw'] });
   install({ device: f.device, getDevices: [f.device] });
   const { conn } = mkConn();
@@ -169,7 +169,7 @@ test('cube déjà autorisé qui ne répond pas : 2 tentatives seulement (puis l\
   assert.equal(conn.reused, true);
 });
 
-test('déconnexion inattendue après une connexion réussie : signalée une seule fois ; déconnexion voulue : jamais', async () => {
+test('unexpected disconnection after a successful connection: reported once; deliberate disconnection: never', async () => {
   const f = fakeDevice();
   install({ device: f.device });
   const { conn, ev } = mkConn();
@@ -186,83 +186,83 @@ test('déconnexion inattendue après une connexion réussie : signalée une seul
   assert.equal(second.ev.disconnects, 0);
 });
 
-test('cube "associé" après un rechargement (lien fantôme de l\'ancienne page) : le lien est fermé puis la connexion repart', async () => {
-  // le système croit le cube connecté : connect() répond tout de suite, mais le service ne répond jamais
+test('cube "paired" after a reload (ghost link from the old page): the link is closed then the connection restarts', async () => {
+  // the system thinks the cube is connected: connect() answers right away, but the service never answers
   const f = fakeDevice({ zombie: true });
   install({ device: f.device });
   const { conn, ev } = mkConn();
   await conn.connect();
-  assert.equal(f.log.connectCalls, 2, '1re tentative sur le lien fantôme, 2e sur un lien neuf');
-  assert.ok(f.log.disconnectCalls >= 1, 'lien fantôme fermé');
-  assert.match(ev.status[0], /Service du cube : délai dépassé/);
+  assert.equal(f.log.connectCalls, 2, '1st attempt on the ghost link, 2nd on a fresh link');
+  assert.ok(f.log.disconnectCalls >= 1, 'ghost link closed');
+  assert.match(ev.status[0], /Cube service: timed out/);
   assert.equal(ev.disconnects, 0);
   assert.equal(ev.packets.length, 1);
   assert.ok(conn.connected);
 });
 
-test('journal de connexion : chaque étape est tracée et horodatée, y compris les échecs', async () => {
+test('connection log: every step is traced and timestamped, failures included', async () => {
   const f = fakeDevice({ failures: ['throw'] });
   install({ device: f.device });
   const { conn, ev } = mkConn();
   await conn.connect();
   const text = ev.log.join('\n');
-  for (const step of [/ouverture de la liste/, /appareil choisi : "Gi141828"/, /tentative 1\/3/, /attente d'une annonce/, /annonce reçue \(rssi -52 dBm\)/, /gatt\.connect\(\)/,
-    /tentative 1 échouée : Error — GATT Error/, /tentative 2\/3/, /lien établi/, /service trouvé/, /abonnement/, /connecté, état initial reçu/]) {
+  for (const step of [/opening the device list/, /device chosen: "Gi141828"/, /attempt 1\/3/, /waiting for a cube advertisement/, /advertisement received \(rssi -52 dBm\)/, /gatt\.connect\(\)/,
+    /attempt 1 failed: Error — GATT Error/, /attempt 2\/3/, /link established/, /service found/, /subscribing/, /connected, initial state received/]) {
     assert.match(text, step);
   }
-  assert.ok(ev.log.every((l) => /^\s*\d+\.\ds  /.test(l)), 'chaque ligne commence par un temps en secondes');
+  assert.ok(ev.log.every((l) => /^\s*\d+\.\ds  /.test(l)), 'every line starts with a time in seconds');
 
-  // liste annulée par l'utilisateur : tracé aussi
+  // list cancelled by the user: traced too
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { bluetooth: {
     requestDevice: async () => { const e = new Error('User cancelled the requestDevice() chooser.'); e.name = 'NotFoundError'; throw e; },
   } } });
   const second = mkConn();
   await assert.rejects(() => second.conn.connect(), /cancelled/);
-  assert.match(second.ev.log.join('\n'), /liste fermée sans appareil : NotFoundError/);
+  assert.match(second.ev.log.join('\n'), /list closed without a device: NotFoundError/);
 });
 
-test('cas réel du journal : sans écoute des annonces, un délai dépassé n\'est pas suivi de tentatives vouées à l\'échec', async () => {
-  // Chromium sans watchAdvertisements : après l'annulation, le système oublie le cube ("no longer in range")
+test('real case from the log: without advertisement listening, a timeout is not followed by doomed attempts', async () => {
+  // Chromium without watchAdvertisements: after the cancellation, the system forgets the cube ("no longer in range")
   const f = fakeDevice({ failures: ['hang'], adv: null });
   install({ device: f.device });
   const { conn, ev } = mkConn();
-  await assert.rejects(() => conn.connect(), /Connexion GATT : délai dépassé/);
-  assert.equal(f.log.connectCalls, 1, 'une seule tentative, pas de réessais inutiles');
-  assert.match(ev.log.join('\n'), /écoute des annonces possible \(watchAdvertisements\) : false/);
-  assert.match(ev.log.join('\n'), /pas de redécouverte possible/);
+  await assert.rejects(() => conn.connect(), /GATT connection: timed out/);
+  assert.equal(f.log.connectCalls, 1, 'a single attempt, no useless retries');
+  assert.match(ev.log.join('\n'), /advertisement listening possible \(watchAdvertisements\): false/);
+  assert.match(ev.log.join('\n'), /cannot rediscover/);
 });
 
-test('avec écoute des annonces : on attend que le cube émette avant chaque connexion, et les réessais sont possibles', async () => {
+test('with advertisement listening: we wait for the cube to advertise before each connection, and retries are possible', async () => {
   const f = fakeDevice({ failures: ['throw'], adv: 'ok' });
   install({ device: f.device });
   const { conn } = mkConn();
   await conn.connect();
   assert.equal(f.log.connectCalls, 2);
-  assert.equal(f.log.watchCalls, 2, 'une écoute avant chaque tentative');
+  assert.equal(f.log.watchCalls, 2, 'one listen before each attempt');
 });
 
-test('aucune annonce reçue (cas réel : Chromium n\'en livre pas) : la connexion est tentée quand même', async () => {
+test('no advertisement received (real case: Chromium delivers none): the connection is attempted anyway', async () => {
   const f = fakeDevice({ adv: 'none' });
   install({ device: f.device });
   const { conn, ev } = mkConn();
   await conn.connect();
-  assert.equal(f.log.connectCalls, 1, 'gatt.connect() appelé malgré l\'absence d\'annonce');
+  assert.equal(f.log.connectCalls, 1, 'gatt.connect() called despite the missing advertisement');
   assert.ok(conn.connected);
-  assert.match(ev.log.join('\n'), /aucune annonce reçue en .*on tente la connexion quand même/);
-  assert.equal(ev.status.length, 0, 'ce n\'est pas un échec : aucune « nouvelle tentative »');
+  assert.match(ev.log.join('\n'), /no advertisement received within .*trying the connection anyway/);
+  assert.equal(ev.status.length, 0, 'this is not a failure: no "retrying" message');
 });
 
-test('watchAdvertisements qui plante : la connexion est tentée quand même', async () => {
+test('watchAdvertisements that crashes: the connection is attempted anyway', async () => {
   const f = fakeDevice({ adv: 'ok' });
   f.device.watchAdvertisements = async () => { throw new Error('NotSupportedError'); };
   install({ device: f.device });
   const { conn, ev } = mkConn();
   await conn.connect();
   assert.ok(conn.connected);
-  assert.match(ev.log.join('\n'), /aucune annonce reçue/);
+  assert.match(ev.log.join('\n'), /no advertisement received/);
 });
 
-test('"no longer in range" après un premier échec : c\'est la cause d\'origine qui est remontée', async () => {
+test('"no longer in range" after a first failure: the original cause is the one reported', async () => {
   const f = fakeDevice({ adv: 'ok' });
   let n = 0;
   f.device.gatt.connect = async () => {
